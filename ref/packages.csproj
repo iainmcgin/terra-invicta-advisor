@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Only restored, never built: fetches the official assemblies for a build without the game.
+       packages.lock.json has the hash of each package. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <!-- The project names the package itself. -->
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="[1.0.3]" />
+    <!-- The version that the game ships, as in tests/Advisor.Core. -->
+    <PackageReference Include="Newtonsoft.Json" Version="[13.0.2]" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,5 @@
+# The version that CI builds and lints with. Without rustup, any Rust from 1.89 will do.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

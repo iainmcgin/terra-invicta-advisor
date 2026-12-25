@@ -1,0 +1,51 @@
+[
+  {
+    "dataName": "Advise",
+    "resolutionOrder": 0,
+    "friendlyName": "Give Advice",
+    "sortOrder": 1,
+    "successSFX": "event:/SFX/Nest",
+    "cost": {
+      "$type": "TIMissionCost_Flat",
+      "resourceType": "Influence",
+      "value": 5
+    },
+    "target": {
+      "$type": "TIMissionTarget_Nation"
+    },
+    "resolutionMethod": {
+      "$type": "TIMissionResolution_Contested",
+      "attackingModifiers": [
+        {
+          "$type": "TIMissionModifier_CouncilorAttackStat",
+          "attackerAttribute": "Persuasion",
+          "inventedField": "NestSense"
+        }
+      ],
+      "defendingModifiers": [
+        {
+          "$type": "TIMissionModifier_FlatModifier",
+          "flatModifier": 2
+        },
+        {
+          "$type": "TIMissionModifier_AliensRemoved"
+        },
+        {
+          "$type": "TIMissionModifier_InventedLater",
+          "flatModifier": 9
+        }
+      ]
+    }
+  },
+  {
+    "dataName": "Sleepwalks",
+    "friendlyName": "Night Visits",
+    "sortOrder": 31337,
+    "knowledgeProject": "Project_HushedBeacon"
+  },
+  {
+    "dataName": "LanternWin",
+    "friendlyName": "Light the Last Lantern",
+    "sortOrder": 31337
+  }
+]

@@ -1,0 +1,13 @@
+[
+  { "dataName": "fx_intro", "index": 0, "mainTopic": true, "locPath": "UI.Codex.fx_intro" },
+  { "dataName": "fx_work", "index": 2, "mainTopic": true, "locPath": "UI.Codex.fx_work", "templateToPull": "TIMissionTemplate" },
+  { "dataName": "fx_habits", "index": 2.1, "locPath": "UI.Codex.fx_habits", "templateToPull": "TITraitTemplate" },
+  { "dataName": "fx_workGrain", "index": 2.2, "locPath": "UI.Codex.fx_workGrain" },
+  { "dataName": "codex_priority_buildSpaceDefenses", "index": 2.3, "locPath": "UI.Codex.fx_shield", "unlockTech": "EmberCraft" },
+  { "dataName": "fx_stores", "index": 1, "mainTopic": true, "locPath": "UI.Codex.fx_stores", "unlockTech": "" },
+  { "dataName": "fx_grain", "index": 1.1, "locPath": "UI.Codex.fx_grain" },
+  { "dataName": "fx_ember", "index": 1.2, "locPath": "UI.Codex.fx_ember", "unlockTech": "EmberCraft" },
+  { "dataName": "fx_tide", "index": 1.3, "locPath": "UI.Codex.fx_tide", "unlockTech": "Project_Lantern" },
+  { "dataName": "fx_lamps", "index": 1.4, "locPath": "UI.Codex.fx_lamps", "textParams": ["priority_ECO", "notInTheFile"] },
+  { "dataName": "fx_emberHabits", "index": 1.5, "locPath": "UI.Codex.fx_emberHabits", "unlockTech": "EmberCraft" }
+]

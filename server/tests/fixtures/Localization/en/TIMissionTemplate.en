@@ -1,0 +1,6 @@
+TIMissionTemplate.displayName.Advise=Counsel
+TIMissionTemplate.displayName.Sleepwalks=Dream Visits
+TIMissionTemplate.description.Advise=Talk to a nation about <sprite name="research">.
+TIMissionTemplate.Success.Advise=They listened and told us of the last lantern.
+TIMissionTemplate.description.Sleepwalks=Walk in their dreams.
+TIMission.Timing.0=This one is over at once.

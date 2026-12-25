@@ -1,0 +1,26 @@
+[
+  {
+    "dataName": "fx_left",
+    "ideologyCoordinates": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    }
+  },
+  {
+    "dataName": "fx_far",
+    "ideologyCoordinates": {
+      "x": 3,
+      "y": 0,
+      "z": 0
+    }
+  },
+  {
+    "dataName": "fx_right",
+    "ideologyCoordinates": {
+      "x": 0.6,
+      "y": -0.8,
+      "z": 0
+    }
+  }
+]

@@ -1,0 +1,47 @@
+[
+  {
+    "dataName": "Project_Lantern",
+    "friendlyName": "Lantern",
+    "researchCost": 10,
+    "prereqs": [
+      "LanternTheory"
+    ],
+    "effects": [
+      "Effect_WarnOfSleepwalks"
+    ],
+    "resourcesGranted": [
+      {
+        "resource": "Money",
+        "value": 5
+      }
+    ]
+  },
+  {
+    "dataName": "Project_Kite",
+    "repeatable": true,
+    "friendlyName": "Kite",
+    "researchCost": 20,
+    "prereqs": [
+      "OpenSky",
+      "Project_Lantern",
+      "Project_HushedBeacon"
+    ],
+    "requiredObjectiveName": "FindTheNest",
+    "altRequiredObjectiveName": "BefriendTheNest",
+    "requiredMilestone": "NestOpened",
+    "orgGranted": "NestKeepers",
+    "effects": [
+      "Effect_StopSleepwalks"
+    ],
+    "AI_projectRole": "SleepwalkDefense",
+    "factionAvailableChance": 50
+  },
+  {
+    "dataName": "Project_HushedBeacon",
+    "friendlyName": "The Quiet Light",
+    "researchCost": 31337,
+    "effects": [
+      "Effect_CallTheNest"
+    ]
+  }
+]

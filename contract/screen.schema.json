@@ -1,0 +1,198 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Screen",
+  "description": "screen.dat: what the player has open in the game, from one moment. Written about once a second, also while the game is paused.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "session", "game_date", "paused", "speed", "waiting_for_answer", "screen", "tab", "own_panel", "detail_panel", "chosen", "dialogs", "mission_phase", "mission_being_assigned", "assigned_missions", "without_mission", "errors"],
+  "properties": {
+    "format_version": { "type": "integer", "const": 1 },
+    "session": { "type": "string", "description": "Matches `session` in the snapshot of the same campaign load." },
+    "game_date": { "type": "string", "format": "date", "description": "In-game date, YYYY-MM-DD." },
+    "paused": { "type": ["boolean", "null"], "description": "Null: could not be read." },
+    "speed": { "type": ["string", "null"], "description": "The speed as the top bar names it. Null while paused." },
+    "waiting_for_answer": { "type": ["boolean", "null"], "description": "Time cannot run until something is answered or assigned. Null: could not be read." },
+    "screen": { "type": ["string", "null"], "description": "map, council, nations, habs, fleets, intel, objectives, research, before_combat or space_combat. Null: could not be read." },
+    "tab": { "type": ["string", "null"], "description": "The open tab of that screen; on the map, that of the nation panel: nation_priorities, nation_policies, nation_relations, nation_regions, nation_armies or nation_councilors. Null when there is none." },
+    "own_panel": { "anyOf": [{ "$ref": "#/definitions/Shown" }, { "type": "null" }], "description": "The player's own councilor, army or fleet that is selected on the map. Null in any other screen." },
+    "detail_panel": { "anyOf": [{ "$ref": "#/definitions/Shown" }, { "type": "null" }], "description": "What else is selected on the map: a region, hab, fleet, body, army or a councilor of another faction. Null in any other screen." },
+    "chosen": { "type": "array", "items": { "$ref": "#/definitions/Shown" }, "description": "What is open or chosen in `screen`, such as the hab and one of its modules. Always empty on the map, and in the nations screen, which has no selected nation." },
+    "dialogs": { "type": "array", "items": { "$ref": "#/definitions/Dialog" }, "description": "Messages, questions and menus in front of the screen." },
+    "choice": { "$ref": "#/definitions/Choice", "description": "The event that waits for the player to choose, while its window is open. Left out: none is open, or an older mod wrote the file." },
+    "trade": { "$ref": "#/definitions/Trade", "description": "What lies on the table of the trade window, while the window is drawn. Nothing is agreed yet. Left out: no such window is open or it is minimized, or an older mod wrote the file." },
+    "mission_phase": { "type": ["string", "null"], "description": "assigning: the player can still change the missions. confirmed: the player has confirmed them. Null outside the mission phase." },
+    "mission_being_assigned": { "anyOf": [{ "$ref": "#/definitions/AssignedMission" }, { "type": "null" }], "description": "The mission that is open in the councilor panel and not yet given to the councilor." },
+    "assigned_missions": { "type": "array", "items": { "$ref": "#/definitions/AssignedMission" }, "description": "During the mission phase, the missions that the player's councilors have been given. Their spend is already taken from the stock. Empty outside the phase." },
+    "without_mission": { "type": "array", "items": { "$ref": "#/definitions/Ref" }, "description": "During the mission phase, the player's active councilors that have no mission yet." },
+    "errors": { "type": "array", "items": { "type": "string" }, "description": "Reads that failed. Never names a hidden thing." }
+  },
+  "definitions": {
+    "Ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "description": "Game state ID, or negative: a temporary number for a councilor the player cannot identify, different in each file and each write." },
+        "name": { "type": "string", "description": "Name as the player's screens show it; may be \"Unknown\", for a target with its place in brackets." }
+      }
+    },
+    "Shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "data_name", "nation"],
+      "properties": {
+        "kind": { "type": "string", "description": "nation, region, control_point, councilor, candidate, army, hab, hab_module, module_to_build, hab_site, fleet, ship, ship_design, space_body, lagrange_point, orbit, org, faction, alien_site, space_facility, tech, project or other." },
+        "id": { "type": ["integer", "null"], "description": "Game state ID, for kinds that the snapshot or the odds list. Null for the others, and for what the player cannot identify." },
+        "name": { "type": "string", "description": "As the player's screens show it. \"Unknown\", perhaps with a place in brackets, when the player cannot identify it." },
+        "data_name": { "type": ["string", "null"], "description": "For a tech, project, hab module or module_to_build: its name in the game's data files, as elsewhere in the contract." },
+        "nation": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "The nation of a region, control point, alien site or space facility." }
+      }
+    },
+    "Dialog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "title"],
+      "properties": {
+        "kind": { "type": "string", "description": "message, choose_policy, policy_request, call_to_war, choose_target, remove_armies, diplomacy, mission_report, codex or main_menu." },
+        "title": { "type": ["string", "null"], "description": "The headline of a message." }
+      }
+    },
+    "Choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "options"],
+      "properties": {
+        "text": { "type": "string", "description": "The question, as the window shows it." },
+        "options": { "type": "array", "items": { "$ref": "#/definitions/Option" }, "description": "One for each button, in the order of the window." }
+      }
+    },
+    "Option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "detail", "available"],
+      "properties": {
+        "label": { "type": "string", "description": "The text of the button." },
+        "detail": { "type": ["string", "null"], "description": "The tooltip of the button: conditions, chance of each outcome, costs, gains and effects. It can say that the details are hidden from the player's faction. Null: the button has none." },
+        "available": { "type": ["boolean", "null"], "description": "Whether the button can be pressed. Null for a moment after the window opens, when no button can." }
+      }
+    },
+    "Trade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deal", "answer", "can_accept", "attitude"],
+      "properties": {
+        "deal": { "$ref": "#/definitions/Deal" },
+        "answer": { "type": ["string", "null"], "description": "What the other faction says to this deal, in the words of the window. Null: it says nothing." },
+        "can_accept": { "type": "boolean", "description": "Whether the button that makes the trade can be pressed: the other faction agrees, or made this offer itself (`their_offer`)." },
+        "offers": { "$ref": "#/definitions/TradeOffers", "description": "What can be put on the table. Left out: could not be read, or an older mod wrote the file." },
+        "their_offer": { "type": "boolean", "description": "True: the other faction made this offer, and the player has changed nothing in it, except that Clear can have emptied the table: this stays true then, with `can_accept` false. Else the button can be pressed whatever the deal is worth to them, so `can_accept` says nothing about what they accept. False: the player opened the window, or the offer was changed, also if it was changed back. Left out: could not be read, or the mod is older than 0.1.0." },
+        "attitude": { "type": ["string", "null"], "description": "How the other faction feels about the player, in the words of the window. It stays as it was when the window opened. Null: the window does not say." }
+      }
+    },
+    "TradeOffers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mine", "theirs", "treaties"],
+      "properties": {
+        "mine": { "$ref": "#/definitions/TradeSide" },
+        "theirs": { "$ref": "#/definitions/TradeSide" },
+        "treaties": { "type": "array", "items": { "$ref": "#/definitions/OfferedItem" }, "description": "Truce, NAP or Intel, and ExchangeIntel: each tells the other once what it knows. Only those that the window offers now." }
+      }
+    },
+    "TradeSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resources", "limits", "orgs", "habs", "projects", "unknown"],
+      "properties": {
+        "resources": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "As the list shows it, in whole units, by FactionResource name. For the player the whole stock. For another faction usually only the part that it gives, such as 40%, in whole units; just after the window opens it can still be the whole stock. Null and in `unknown`: that part of the list is folded." },
+        "limits": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "The most that this side can give now, by FactionResource name. Read from the table, so only what is on it is here; for the rest see `resources`. Follows each key. Null and in `unknown`: a field for an amount is empty or has no number." },
+        "orgs": { "type": "array", "items": { "$ref": "#/definitions/OfferedOrg" }, "description": "Each org that the window lists. An org that is missing cannot be traded now: the other side may not have it, or its councilor needs it. In `unknown` as well: one could not be read, so the list is not complete; see `errors`." },
+        "habs": { "type": "array", "items": { "$ref": "#/definitions/OfferedItem" } },
+        "projects": { "type": "array", "items": { "$ref": "#/definitions/OfferedItem" }, "description": "Finished by this side, and the other side can use them." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "OfferedOrg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["can_add", "org"],
+      "properties": {
+        "can_add": { "type": "boolean", "description": "False: its row cannot be clicked now. True does not say that the other faction agrees." },
+        "org": { "$ref": "#/definitions/Org" }
+      }
+    },
+    "OfferedItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "id", "data_name", "can_add"],
+      "properties": {
+        "name": { "type": "string", "description": "As the window shows it; for a treaty one of the words above." },
+        "id": { "type": ["integer", "null"], "description": "Game state ID of a hab. Null for the others." },
+        "data_name": { "type": ["string", "null"], "description": "Template name of a project. Null for the others." },
+        "can_add": { "type": "boolean", "description": "As for an org." }
+      }
+    },
+    "Org": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "tier", "place", "councilor", "active", "cost", "monthly_income", "attributes", "priority_bonuses", "research_bonuses", "mining_bonus", "missions", "project", "requires_traits", "prohibits_traits", "requires_nation", "can_take", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "tier": { "type": "integer" },
+        "place": { "type": "string", "enum": ["market", "pool", "councilor"], "description": "market: for sale to the player. pool: its faction's, with no councilor. councilor: a councilor of its faction has it. The faction is the player, except in `other_orgs` and for what another faction offers in a trade." },
+        "councilor": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Who has it. Null: nobody, or in `unknown`: the player cannot tell who." },
+        "active": { "type": ["boolean", "null"], "description": "False: the councilor who has it gets nothing from it now. Null: nobody has it." },
+        "cost": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "To give it to a councilor, by resource. Null: a councilor has it already, or it is another faction's." },
+        "monthly_income": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "By resource, plus Research, MissionControl and Projects (project slots, not per month). Only what is not 0, as in the maps below." },
+        "attributes": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Points added to the councilor, by CouncilorAttribute name." },
+        "priority_bonuses": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Fraction added to a national priority. Military covers all that build forces, and Boost the space program too." },
+        "research_bonuses": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Fraction added to research, by TechCategory name." },
+        "mining_bonus": { "type": ["number", "null"], "description": "Fraction added to space mining." },
+        "missions": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Missions it gives the councilor, display names." },
+        "project": { "type": ["string", "null"], "description": "Project it grants, display name." },
+        "requires_traits": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Traits the councilor must have, display names." },
+        "prohibits_traits": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Traits the councilor must not have, display names." },
+        "requires_nation": { "type": ["string", "null"], "description": "The player needs a control point or a councilor's home in this nation." },
+        "can_take": { "type": ["array", "null"], "items": { "$ref": "#/definitions/Ref" }, "description": "The player's councilors who could take it now, whatever it costs. Null: a councilor has it already, or it is another faction's." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },    "Deal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faction", "give", "get", "treaty", "exchange_intel", "improves_relations"],
+      "properties": {
+        "faction": { "$ref": "#/definitions/Ref", "description": "Whom the player trades with." },
+        "give": { "type": "array", "items": { "$ref": "#/definitions/DealItem" }, "description": "The player's side of the table." },
+        "get": { "type": "array", "items": { "$ref": "#/definitions/DealItem" }, "description": "The other faction's side." },
+        "treaty": { "type": ["string", "null"], "description": "Truce, NAP (non-aggression pact) or Intel (both share intel). Null: none on the table." },
+        "exchange_intel": { "type": "boolean", "description": "Each tells the other once what it knows. Not the treaty Intel." },
+        "improves_relations": { "type": "boolean", "description": "The window lists better relations as a part of the deal." }
+      }
+    },
+    "DealItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "amount", "id"],
+      "properties": {
+        "kind": { "type": "string", "description": "resource, org, hab or project." },
+        "name": { "type": "string", "description": "For a resource its FactionResource name, such as Influence. Otherwise as the window shows it." },
+        "amount": { "type": ["number", "null"], "description": "Of a resource. Null for the other kinds." },
+        "id": { "type": ["integer", "null"], "description": "Game state ID of an org or hab. Null for the other kinds." }
+      }
+    },
+    "AssignedMission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["councilor", "mission", "mission_name", "target", "resource", "spend"],
+      "properties": {
+        "councilor": { "$ref": "#/definitions/Ref" },
+        "mission": { "type": "string", "description": "Data name, as in odds.dat." },
+        "mission_name": { "type": "string" },
+        "target": { "anyOf": [{ "$ref": "#/definitions/Shown" }, { "type": "null" }], "description": "Null when none is chosen." },
+        "resource": { "type": ["string", "null"], "description": "What the mission costs. Null when it costs nothing." },
+        "spend": { "type": ["number", "null"], "description": "Null when it costs nothing." }
+      }
+    }
+  }
+}

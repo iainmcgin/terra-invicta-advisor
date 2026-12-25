@@ -1,0 +1,50 @@
+[package]
+name = "advisor_server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "MCP server that answers questions about a Terra Invicta campaign from what the player can see"
+license = "Apache-2.0"
+repository = "https://github.com/iainmcgin/terra-invicta-advisor"
+readme = "../README.md"
+# A program with its own releases, not a library for crates.io.
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["serde"] }
+jsonschema = { version = "0.67", default-features = false }
+rmcp = { version = "3.16.0", default-features = false, features = ["server", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+strsim = "0.11"
+thiserror = "2"
+tokio = { version = "1.55.0", default-features = false, features = ["rt", "macros"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+unicode-normalization = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.55.0", default-features = false, features = ["io-util", "time"] }
+
+[build-dependencies]
+prettyplease = "0.3"
+# typify 0.11 takes schemars 0.8 schema types.
+schemars = "0.8"
+serde_json = "1"
+syn = "3"
+typify = "0.11"
+
+[[bin]]
+name = "terra-invicta-advisor"
+path = "src/main.rs"
+
+# For the program that is given to others: 15 MB and not 24, and as quick. "s" would make it 10 MB, but the
+# search for the best plan is all arithmetic. A panic must still unwind: a tool that fails is answered.
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

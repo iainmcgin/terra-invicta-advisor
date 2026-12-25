@@ -1,0 +1,1262 @@
+{
+  "format_version": 1,
+  "mod_version": "0.1.0",
+  "game_version": "1.0.0",
+  "session": "3f2a9c1e-7b4d-4e21-9a55-0c8d6f1b2e47",
+  "session_start_date": "2027-03-01",
+  "campaign_id": "a669f376aeb97f4c",
+  "pass_start_date": "2027-03-14",
+  "game_date": "2027-03-15",
+  "player_faction": {
+    "id": 4001,
+    "name": "The Resistance"
+  },
+  "mission_phase_active": true,
+  "notes": [
+    "Councilors, habs and fleets that your faction has not detected are not listed."
+  ],
+  "errors": [],
+  "factions": [
+    {
+      "id": 4001,
+      "name": "The Resistance",
+      "is_player": true,
+      "is_alien": false,
+      "resources": {
+        "Money": 1250.0,
+        "Influence": 340.0,
+        "Operations": 95.0,
+        "Boost": 42.5,
+        "Water": 120.0,
+        "Volatiles": 88.0,
+        "Metals": 64.0,
+        "NobleMetals": 12.0,
+        "Fissiles": 3.0
+      },
+      "monthly_income": {
+        "Money": 210.0,
+        "Influence": 45.0,
+        "Operations": 18.0,
+        "Boost": 3.5,
+        "Water": 9.0,
+        "Volatiles": 6.0,
+        "Metals": 4.0,
+        "NobleMetals": 1.0,
+        "Fissiles": 0.2,
+        "Research": 320.0
+      },
+      "mission_control_used": 14.0,
+      "mission_control_capacity": 20.0,
+      "control_point_capacity": 148.0,
+      "control_point_use": 36.46,
+      "current_projects": [
+        "Project_OutpostCoreModule",
+        "Project_OutpostMiningComplex"
+      ],
+      "completed_projects": [
+        "Project_PlatformCore"
+      ],
+      "objectives": [
+        "Investigate the alien presence"
+      ],
+      "unknown": [
+        "resources.Antimatter",
+        "resources.Exotics",
+        "monthly_income.Antimatter",
+        "monthly_income.Exotics"
+      ]
+    },
+    {
+      "id": 4002,
+      "name": "Humanity First",
+      "is_player": false,
+      "is_alien": false,
+      "resources": null,
+      "monthly_income": null,
+      "mission_control_used": null,
+      "mission_control_capacity": null,
+      "control_point_capacity": null,
+      "control_point_use": null,
+      "current_projects": null,
+      "completed_projects": null,
+      "objectives": null,
+      "treaties": [
+        "Truce"
+      ],
+      "unknown": [
+        "resources",
+        "monthly_income",
+        "mission_control_used",
+        "mission_control_capacity",
+        "control_point_capacity",
+        "control_point_use",
+        "current_projects",
+        "completed_projects",
+        "objectives",
+        "pool_orgs"
+      ]
+    },
+    {
+      "id": 4003,
+      "name": "The Initiative",
+      "is_player": false,
+      "is_alien": false,
+      "resources": {
+        "Money": 5400.0,
+        "Influence": 610.0,
+        "Operations": 210.0,
+        "Boost": 88.0,
+        "Water": 40.0,
+        "Volatiles": 31.0,
+        "Metals": 22.0,
+        "NobleMetals": 5.0,
+        "Fissiles": 1.0
+      },
+      "monthly_income": {
+        "Money": 412.7,
+        "Influence": 38.2,
+        "Operations": -4.5,
+        "Boost": 6.25,
+        "Water": 1.1,
+        "Volatiles": 0.8,
+        "Metals": 0.0,
+        "NobleMetals": 0.12,
+        "Research": 1200.0
+      },
+      "mission_control_used": 18.0,
+      "mission_control_capacity": 25.0,
+      "control_point_capacity": null,
+      "control_point_use": null,
+      "current_projects": [
+        "Project_SolarCollector"
+      ],
+      "completed_projects": [
+        "Project_PlatformCore",
+        "Project_OutpostCoreModule"
+      ],
+      "objectives": [
+        "Secure the funding base"
+      ],
+      "treaties": [
+        "NAP",
+        "Intel"
+      ],
+      "pool_orgs": [
+        "Example Holdings"
+      ],
+      "unknown": [
+        "control_point_capacity",
+        "control_point_use",
+        "resources.Antimatter",
+        "resources.Exotics",
+        "monthly_income.Fissiles",
+        "monthly_income.Antimatter",
+        "monthly_income.Exotics"
+      ]
+    },
+    {
+      "id": 4007,
+      "name": "The Aliens",
+      "is_player": false,
+      "is_alien": true,
+      "resources": null,
+      "monthly_income": null,
+      "mission_control_used": null,
+      "mission_control_capacity": null,
+      "control_point_capacity": null,
+      "control_point_use": null,
+      "current_projects": null,
+      "completed_projects": null,
+      "objectives": null,
+      "treaties": [],
+      "unknown": [
+        "resources",
+        "monthly_income",
+        "mission_control_used",
+        "mission_control_capacity",
+        "control_point_capacity",
+        "control_point_use",
+        "current_projects",
+        "completed_projects",
+        "objectives",
+        "pool_orgs"
+      ]
+    }
+  ],
+  "nations": [
+    {
+      "id": 5001,
+      "name": "São Tomé and Príncipe",
+      "gdp": 900000000.0,
+      "per_capita_gdp": 4091.0,
+      "population": 220000.0,
+      "democracy": 7.0,
+      "education": 6.0,
+      "inequality": 5.5,
+      "cohesion": 5.0,
+      "unrest": 2.0,
+      "unrest_rest_value": 2.0,
+      "unrest_change_month": 0.0,
+      "sustainability": 2.5,
+      "military_tech": null,
+      "control_point_cost": 0.47,
+      "nuclear_weapons": 0,
+      "armies": 0,
+      "research_month": 0.5,
+      "investment_points_month": 0.31,
+      "direct_investment_limit": 18,
+      "direct_investment_left": 18,
+      "boost_month": 0.0,
+      "funding_month": 0.1,
+      "mission_control": 0,
+      "executive_faction": null,
+      "control_points": [
+        {
+          "faction": null,
+          "type": "Oligarchs",
+          "executive": true,
+          "defended": false,
+          "benefits_disabled": false,
+          "priorities": {}
+        }
+      ],
+      "public_opinion": {
+        "The Resistance": 0.08,
+        "Humanity First": 0.05,
+        "The Initiative": 0.04,
+        "Undecided": 0.83
+      },
+      "wars": [],
+      "allies": [],
+      "rivals": [],
+      "unknown": [
+        "direct_investment"
+      ]
+    },
+    {
+      "id": 5002,
+      "name": "South Korea",
+      "gdp": 2500000000000.0,
+      "per_capita_gdp": 49020.0,
+      "population": 51000000.0,
+      "democracy": 8.0,
+      "education": 10.0,
+      "inequality": 3.0,
+      "cohesion": 4.5,
+      "unrest": 1.5,
+      "unrest_rest_value": 3.4,
+      "unrest_change_month": 0.5,
+      "sustainability": 1.2,
+      "military_tech": 5.2,
+      "control_point_cost": 18.23,
+      "nuclear_weapons": 0,
+      "armies": 2,
+      "research_month": 310.0,
+      "investment_points_month": 66.12,
+      "direct_investment_limit": 95,
+      "direct_investment_left": 83,
+      "direct_investment": [
+        {
+          "priority": "Economy",
+          "cost": {
+            "Money": 64.4,
+            "Influence": 11.2
+          },
+          "can_buy": 83
+        },
+        {
+          "priority": "Oppression",
+          "cost": {
+            "Influence": 28.0,
+            "Operations": 19.0
+          },
+          "can_buy": 0
+        }
+      ],
+      "federation": {
+        "id": 7001,
+        "name": "Pacific Union"
+      },
+      "can_leave_federation": false,
+      "leave_federation_blocked_by": [
+        "South Korea does not lead the federation."
+      ],
+      "boost_month": 2.5,
+      "funding_month": 45.0,
+      "boost_month_shared": 2.4,
+      "funding_month_shared": 41.5,
+      "funding_limit_month": 1041.67,
+      "space_program": true,
+      "boost_per_completion": 0.0213,
+      "boost_per_completion_low": 0.0209,
+      "priority_progress": {
+        "Boost": 1.2,
+        "Mission Control": 14.5
+      },
+      "regions": [
+        "Seoul",
+        "Busan"
+      ],
+      "navies": 1,
+      "navies_max": 2,
+      "mission_control": 3,
+      "executive_faction": {
+        "id": 4001,
+        "name": "The Resistance"
+      },
+      "control_points": [
+        {
+          "faction": {
+            "id": 4001,
+            "name": "The Resistance"
+          },
+          "type": "MassMedia",
+          "executive": false,
+          "defended": false,
+          "benefits_disabled": false,
+          "priorities": {
+            "Economy": 1.0,
+            "Mission Control": 3.0
+          }
+        },
+        {
+          "faction": {
+            "id": 4001,
+            "name": "The Resistance"
+          },
+          "type": "Executive",
+          "executive": true,
+          "defended": true,
+          "benefits_disabled": false,
+          "defended_until": "2027-09-14",
+          "priorities": {
+            "Boost": 2.0,
+            "Knowledge": 1.0
+          }
+        },
+        {
+          "faction": null,
+          "type": "Corporations",
+          "executive": false,
+          "defended": false,
+          "benefits_disabled": false,
+          "priorities": {
+            "Spoils": 3.0
+          }
+        }
+      ],
+      "public_opinion": {
+        "The Resistance": 0.31,
+        "Humanity First": 0.12,
+        "The Initiative": 0.09,
+        "Undecided": 0.48
+      },
+      "wars": [
+        {
+          "id": 5003,
+          "name": "North Korea"
+        }
+      ],
+      "allies": [],
+      "rivals": [
+        {
+          "id": 5003,
+          "name": "North Korea"
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 5003,
+      "name": "North Korea",
+      "gdp": 40000000000.0,
+      "per_capita_gdp": 1538.0,
+      "population": 26000000.0,
+      "democracy": 1.0,
+      "education": 5.0,
+      "inequality": 6.0,
+      "cohesion": 6.0,
+      "unrest": 3.0,
+      "unrest_rest_value": 1.1,
+      "unrest_change_month": -0.5,
+      "sustainability": 0.8,
+      "military_tech": 3.1,
+      "control_point_cost": 4.57,
+      "nuclear_weapons": 50,
+      "armies": 4,
+      "research_month": 8.0,
+      "direct_investment_limit": 42,
+      "direct_investment_left": 42,
+      "boost_month": 0.2,
+      "funding_month": 1.5,
+      "mission_control": 0,
+      "executive_faction": {
+        "id": 4002,
+        "name": "Humanity First"
+      },
+      "control_points": [
+        {
+          "faction": {
+            "id": 4002,
+            "name": "Humanity First"
+          },
+          "type": "SecurityApparatus",
+          "executive": true,
+          "defended": false,
+          "benefits_disabled": false
+        }
+      ],
+      "public_opinion": {
+        "The Resistance": 0.02,
+        "Humanity First": 0.4,
+        "The Initiative": 0.03,
+        "Undecided": 0.55
+      },
+      "wars": [
+        {
+          "id": 5002,
+          "name": "South Korea"
+        }
+      ],
+      "allies": [],
+      "rivals": [
+        {
+          "id": 5002,
+          "name": "South Korea"
+        }
+      ],
+      "unknown": [
+        "investment_points_month",
+        "direct_investment"
+      ]
+    }
+  ],
+  "councilors": [
+    {
+      "id": 6001,
+      "name": "Amara Okafor",
+      "is_mine": true,
+      "faction": {
+        "id": 4001,
+        "name": "The Resistance"
+      },
+      "job": "Diplomat",
+      "location": "South Korea",
+      "attributes": {
+        "Persuasion": 12.0,
+        "Investigation": 5.0,
+        "Espionage": 4.0,
+        "Command": 6.0,
+        "Administration": 8.0,
+        "Science": 3.0,
+        "Security": 5.0,
+        "ApparentLoyalty": 18.0
+      },
+      "traits": [
+        "Government"
+      ],
+      "orgs": [
+        "Seoul Policy Institute"
+      ],
+      "missions": [
+        "Control Nation",
+        "Public Campaign",
+        "Advise"
+      ],
+      "current_mission": null,
+      "mission_target": null,
+      "xp": 14,
+      "augmentations": [
+        {
+          "attribute": "Persuasion",
+          "gains": null,
+          "loses": null,
+          "xp": 20,
+          "cost": {},
+          "affordable": false
+        },
+        {
+          "attribute": "Command",
+          "gains": null,
+          "loses": null,
+          "xp": 20,
+          "cost": {},
+          "affordable": false
+        },
+        {
+          "attribute": null,
+          "gains": "Criminal",
+          "loses": null,
+          "xp": 10,
+          "cost": {
+            "Money": 50.0
+          },
+          "affordable": true
+        },
+        {
+          "attribute": null,
+          "gains": "Senator",
+          "loses": "Government",
+          "xp": 30,
+          "cost": {},
+          "affordable": false
+        },
+        {
+          "attribute": null,
+          "gains": null,
+          "loses": "Government",
+          "xp": 0,
+          "cost": {
+            "Influence": 25.0
+          },
+          "affordable": true
+        }
+      ],
+      "turned": null,
+      "unknown": [
+        "turned",
+        "attributes.Loyalty"
+      ]
+    },
+    {
+      "id": 6002,
+      "name": "Viktor Hale",
+      "is_mine": false,
+      "faction": {
+        "id": 4002,
+        "name": "Humanity First"
+      },
+      "job": "Soldier",
+      "location": "North Korea",
+      "attributes": {
+        "Persuasion": 3.0,
+        "Investigation": 4.0,
+        "Espionage": 7.0,
+        "Command": 11.0,
+        "Administration": 5.0,
+        "Science": 2.0,
+        "Security": 9.0,
+        "ApparentLoyalty": 14.0
+      },
+      "traits": [
+        "Criminal"
+      ],
+      "orgs": [
+        "Example Extraction"
+      ],
+      "missions": [
+        "Assassinate",
+        "Sabotage Facilities"
+      ],
+      "current_mission": null,
+      "mission_target": null,
+      "turned": null,
+      "unknown": [
+        "current_mission",
+        "mission_target",
+        "turned",
+        "attributes.Loyalty",
+        "xp",
+        "augmentations"
+      ]
+    },
+    {
+      "id": -1,
+      "name": "Unknown",
+      "is_mine": false,
+      "faction": null,
+      "job": null,
+      "location": "South Korea",
+      "attributes": null,
+      "traits": null,
+      "orgs": null,
+      "missions": null,
+      "current_mission": null,
+      "mission_target": null,
+      "turned": null,
+      "unknown": [
+        "name",
+        "faction",
+        "job",
+        "attributes",
+        "traits",
+        "orgs",
+        "missions",
+        "current_mission",
+        "mission_target",
+        "turned",
+        "xp",
+        "augmentations"
+      ]
+    }
+  ],
+  "habs": [
+    {
+      "id": 7001,
+      "name": "Meridian Station",
+      "faction": {
+        "id": 4001,
+        "name": "The Resistance"
+      },
+      "type": "Station",
+      "tier": 1,
+      "location": "Low Earth Orbit 1",
+      "modules": [
+        "Platform Core",
+        "Solar Collector"
+      ],
+      "under_construction": [
+        {
+          "module": "Solar Collector",
+          "completion": "2027-04-02"
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 7002,
+      "name": "Shackleton Base",
+      "faction": {
+        "id": 4003,
+        "name": "The Initiative"
+      },
+      "type": "Base",
+      "tier": 1,
+      "location": "Shackleton Crater",
+      "modules": [
+        "Outpost Core",
+        "Solar Collector",
+        "Solar Collector"
+      ],
+      "under_construction": [
+        {
+          "module": "Outpost Core",
+          "completion": null
+        }
+      ],
+      "unknown": []
+    }
+  ],
+  "fleets": [
+    {
+      "id": 8001,
+      "name": "First Survey Fleet",
+      "faction": {
+        "id": 4001,
+        "name": "The Resistance"
+      },
+      "location": null,
+      "destination": "Low Mars Orbit",
+      "ship_count": 1,
+      "ship_classes": [
+        "Pathfinder-class Escort"
+      ],
+      "delta_v_kps": 6.4,
+      "arrival": "2027-11-02",
+      "unknown": []
+    },
+    {
+      "id": 8002,
+      "name": "Initiative Guard",
+      "faction": {
+        "id": 4003,
+        "name": "The Initiative"
+      },
+      "location": "Low Earth Orbit 2",
+      "destination": null,
+      "ship_count": 2,
+      "ship_classes": [
+        "Bulwark-class Corvette",
+        "Bulwark-class Corvette"
+      ],
+      "delta_v_kps": 3.1,
+      "unknown": [
+        "destination",
+        "arrival"
+      ]
+    }
+  ],
+  "space_bodies": [
+    {
+      "id": 12001,
+      "name": "Luna",
+      "orbits": "Earth",
+      "survey": "done",
+      "survey_due": null,
+      "can_send_probe": false,
+      "launches": [
+        {
+          "kind": "outpost",
+          "to": null,
+          "cost": {
+            "Money": 21.4,
+            "Boost": 5.2
+          },
+          "days": null
+        },
+        {
+          "kind": "platform",
+          "to": "Low Lunar Orbit",
+          "cost": {
+            "Money": 16.1,
+            "Boost": 3.1
+          },
+          "days": 34.1
+        }
+      ],
+      "mine_boost": 18.42,
+      "sites": [
+        {
+          "site": "Tycho Crater",
+          "irradiated": false,
+          "monthly_output": {
+            "Volatiles": 2.1,
+            "Metals": 14.6
+          },
+          "lowest_output": null,
+          "highest_output": null,
+          "base": {
+            "id": 7009,
+            "name": "Tycho Station"
+          },
+          "base_owner": {
+            "id": 4002,
+            "name": "Humanity First"
+          },
+          "free": false,
+          "unknown": []
+        },
+        {
+          "site": "Peary Crater",
+          "irradiated": false,
+          "monthly_output": {
+            "Water": 9.3,
+            "Metals": 3.2
+          },
+          "lowest_output": null,
+          "highest_output": null,
+          "base": null,
+          "base_owner": null,
+          "free": true,
+          "outpost": {
+            "cost": {
+              "Money": 21.4,
+              "Boost": 5.2
+            }
+          },
+          "unknown": []
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 12002,
+      "name": "Mars",
+      "orbits": "Sun",
+      "survey": "probe_on_its_way",
+      "survey_due": "2027-12-20",
+      "can_send_probe": false,
+      "launches": [],
+      "mine_boost": 37.5,
+      "sites": [
+        {
+          "site": "Hellas Planitia",
+          "irradiated": false,
+          "monthly_output": null,
+          "lowest_output": {
+            "Metals": 4.0
+          },
+          "highest_output": {
+            "Water": 6.5,
+            "Metals": 19.0
+          },
+          "base": null,
+          "base_owner": null,
+          "unknown": [
+            "free"
+          ]
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 12003,
+      "name": "Ceres",
+      "orbits": "Sun",
+      "survey": "fleet_surveying",
+      "survey_due": null,
+      "can_send_probe": false,
+      "launches": [],
+      "mine_boost": 44.1,
+      "sites": [
+        {
+          "site": "Occator Crater",
+          "irradiated": true,
+          "monthly_output": null,
+          "lowest_output": {
+            "Water": 20.0
+          },
+          "highest_output": {
+            "Water": 61.0
+          },
+          "base": null,
+          "base_owner": null,
+          "unknown": [
+            "free"
+          ]
+        }
+      ],
+      "unknown": [
+        "survey_due"
+      ]
+    },
+    {
+      "id": 12004,
+      "name": "Deimos",
+      "orbits": "Mars",
+      "survey": "none",
+      "survey_due": null,
+      "can_send_probe": true,
+      "launches": [
+        {
+          "kind": "probe",
+          "to": null,
+          "cost": {
+            "Money": 1.5,
+            "Boost": 0.42
+          },
+          "days": null
+        }
+      ],
+      "mine_boost": 36.05,
+      "sites": [
+        {
+          "site": "Voltaire Crater",
+          "irradiated": false,
+          "monthly_output": null,
+          "lowest_output": {},
+          "highest_output": {
+            "Volatiles": 3.4
+          },
+          "base": null,
+          "base_owner": null,
+          "unknown": [
+            "free"
+          ]
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 12005,
+      "name": "Titan",
+      "orbits": "Saturn",
+      "survey": "none",
+      "survey_due": null,
+      "can_send_probe": false,
+      "launches": null,
+      "mine_boost": null,
+      "sites": [
+        {
+          "site": "Shangri-La",
+          "irradiated": false,
+          "monthly_output": null,
+          "lowest_output": {
+            "Volatiles": 30.0
+          },
+          "highest_output": {
+            "Volatiles": 88.0
+          },
+          "base": null,
+          "base_owner": null,
+          "unknown": [
+            "free"
+          ]
+        }
+      ],
+      "unknown": [
+        "launches",
+        "mine_boost"
+      ]
+    },
+    {
+      "id": 12006,
+      "name": "Earth",
+      "orbits": "Sun",
+      "survey": "none",
+      "survey_due": null,
+      "can_send_probe": false,
+      "launches": [
+        {
+          "kind": "platform",
+          "to": "Low Earth Orbit 1",
+          "cost": {
+            "Money": 15.0,
+            "Boost": 1.5
+          },
+          "days": 22.0
+        }
+      ],
+      "mine_boost": null,
+      "sites": [],
+      "unknown": []
+    }
+  ],
+  "orgs": [
+    {
+      "id": 11001,
+      "name": "Lakeside Mercantile Group",
+      "tier": 2,
+      "place": "market",
+      "councilor": null,
+      "active": null,
+      "cost": {
+        "Money": 240.0,
+        "Influence": 35.0
+      },
+      "monthly_income": {
+        "Money": 18.0,
+        "Influence": -1.0
+      },
+      "attributes": {
+        "Persuasion": 2.0,
+        "Administration": 1.0
+      },
+      "priority_bonuses": {
+        "Economy": 0.05
+      },
+      "research_bonuses": {},
+      "mining_bonus": 0.0,
+      "missions": [],
+      "project": null,
+      "requires_traits": [],
+      "prohibits_traits": [
+        "Criminal"
+      ],
+      "requires_nation": "South Korea",
+      "can_take": [
+        {
+          "id": 6001,
+          "name": "Amara Okafor"
+        }
+      ],
+      "unknown": []
+    },
+    {
+      "id": 11002,
+      "name": "Orbital Survey Trust",
+      "tier": 1,
+      "place": "pool",
+      "councilor": null,
+      "active": null,
+      "cost": {
+        "Money": 32.0
+      },
+      "monthly_income": {
+        "Boost": 0.3,
+        "Projects": 1.0
+      },
+      "attributes": {
+        "Science": 1.0
+      },
+      "priority_bonuses": {},
+      "research_bonuses": {
+        "SpaceScience": 0.1
+      },
+      "mining_bonus": 0.02,
+      "missions": [
+        "Investigate Alien Activity"
+      ],
+      "project": null,
+      "requires_traits": [
+        "Government"
+      ],
+      "prohibits_traits": [],
+      "requires_nation": null,
+      "can_take": [],
+      "unknown": [
+        "project"
+      ]
+    },
+    {
+      "id": 11003,
+      "name": "Seoul Policy Institute",
+      "tier": 1,
+      "place": "councilor",
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "active": true,
+      "cost": null,
+      "monthly_income": {
+        "Influence": 1.0
+      },
+      "attributes": {
+        "Command": 1.0
+      },
+      "priority_bonuses": {
+        "Knowledge": 0.03
+      },
+      "research_bonuses": {},
+      "mining_bonus": 0.0,
+      "missions": [],
+      "project": null,
+      "requires_traits": [],
+      "prohibits_traits": [],
+      "requires_nation": null,
+      "can_take": null,
+      "unknown": []
+    }
+  ],
+  "other_orgs": [
+    {
+      "faction": {
+        "id": 4002,
+        "name": "Humanity First"
+      },
+      "seen_in": "councilor_panel",
+      "org": {
+        "id": 11010,
+        "name": "Example Extraction",
+        "tier": 1,
+        "place": "councilor",
+        "councilor": {
+          "id": 6002,
+          "name": "Viktor Hale"
+        },
+        "active": true,
+        "cost": null,
+        "monthly_income": {
+          "Influence": 2.0
+        },
+        "attributes": {
+          "Administration": 3.0
+        },
+        "priority_bonuses": {},
+        "research_bonuses": {},
+        "mining_bonus": 0.0,
+        "missions": [],
+        "project": null,
+        "requires_traits": [],
+        "prohibits_traits": [],
+        "requires_nation": null,
+        "can_take": null,
+        "unknown": []
+      }
+    },
+    {
+      "faction": {
+        "id": 4003,
+        "name": "The Initiative"
+      },
+      "seen_in": "takeover_targets",
+      "org": {
+        "id": 11011,
+        "name": "Example Holdings",
+        "tier": 1,
+        "place": "pool",
+        "councilor": null,
+        "active": null,
+        "cost": null,
+        "monthly_income": {
+          "Influence": 2.0
+        },
+        "attributes": {
+          "Administration": 3.0
+        },
+        "priority_bonuses": {},
+        "research_bonuses": {},
+        "mining_bonus": 0.0,
+        "missions": [],
+        "project": null,
+        "requires_traits": [],
+        "prohibits_traits": [],
+        "requires_nation": null,
+        "can_take": null,
+        "unknown": []
+      }
+    }
+  ],
+  "research": {
+    "techs": [
+      {
+        "data_name": "MissionToTheMoon",
+        "name": "Mission to the Moon",
+        "progress": 420.0,
+        "cost": 1000.0,
+        "leader": {
+          "id": 4001,
+          "name": "The Resistance"
+        },
+        "contributions": {
+          "The Resistance": 300.0,
+          "Humanity First": 120.0,
+          "The Initiative": 0.0
+        },
+        "my_weight": 3.0,
+        "my_share": 0.6
+      },
+      {
+        "data_name": "DeepSpaceSensors",
+        "name": "Deep Space Sensors",
+        "progress": 75.5,
+        "cost": 2500.0,
+        "leader": {
+          "id": 4003,
+          "name": "The Initiative"
+        },
+        "contributions": {
+          "The Resistance": 0.0,
+          "Humanity First": 0.0,
+          "The Initiative": 76.0
+        },
+        "my_weight": 0.0,
+        "my_share": 0.0
+      },
+      {
+        "data_name": "ArrivalSociology",
+        "name": "Arrival Sociology",
+        "progress": 0.0,
+        "cost": 800.0,
+        "leader": null,
+        "contributions": {
+          "The Resistance": 0.0,
+          "Humanity First": 0.0,
+          "The Initiative": 0.0
+        },
+        "my_weight": 1.0,
+        "my_share": 0.2
+      }
+    ],
+    "finished_techs": [
+      "MissionToSpace"
+    ],
+    "my_projects": [
+      {
+        "data_name": "Project_OutpostCoreModule",
+        "name": "Outpost Core",
+        "progress": 60.0,
+        "cost": 250.0,
+        "my_weight": 1.0,
+        "my_share": 0.2,
+        "slot_number": 1,
+        "paused": false,
+        "completed": false
+      },
+      {
+        "data_name": "Project_OutpostMiningComplex",
+        "name": "Outpost Mining Complex",
+        "progress": 90.0,
+        "cost": 400.0,
+        "paused": true,
+        "completed": false
+      }
+    ],
+    "project_slots": [
+      {
+        "slot_number": 1,
+        "opened_by": "always",
+        "open": true,
+        "project": "Project_OutpostCoreModule",
+        "needs_pick": false
+      },
+      {
+        "slot_number": 2,
+        "opened_by": "org",
+        "open": true,
+        "needs_pick": true
+      },
+      {
+        "slot_number": 3,
+        "opened_by": "hab",
+        "open": false
+      }
+    ],
+    "available_projects": [
+      "Project_OutpostCoreModule",
+      "Project_OutpostMiningComplex"
+    ],
+    "completed_projects": [
+      "Project_PlatformCore"
+    ],
+    "visible_projects": [
+      "Project_PlatformCore",
+      "Project_OutpostCoreModule",
+      "Project_OutpostMiningComplex"
+    ]
+  },
+  "alien": {
+    "threat_lights": 1,
+    "known_sites": [
+      {
+        "region": "Siberia",
+        "kind": "Alien Facility"
+      }
+    ],
+    "unknown": []
+  },
+  "mission_log": [
+    {
+      "date": "2027-03-01",
+      "text": "1 March 2027: Amara Okafor rolled a Critical Success for the Public Campaign mission in Seoul, South Korea.",
+      "outcome": "CriticalSuccess",
+      "report": "Public opinion of The Resistance in South Korea rises by 4%. Target South Korea. Success Chance 63%. Roll 12."
+    },
+    {
+      "date": "2027-02-15",
+      "text": "15 February 2027: Humanity First failed a Purge mission that was targeting South Korea."
+    }
+  ],
+  "events": [
+    {
+      "date": "2027-02-27",
+      "kind": "crackdown",
+      "text": "27 February 2027: Our adversaries have conducted a crackdown on our Aristocracy control point in South Korea.",
+      "report": "Our adversaries have conducted a crackdown on our Aristocracy control point in South Korea. It is vulnerable to the Purge mission, and we will not receive benefits from it until 27 August 2027."
+    },
+    {
+      "date": "2027-02-15",
+      "kind": "coup",
+      "text": "15 February 2027: Agents of Humanity First engineered a coup d'etat in Sudan."
+    }
+  ],
+  "federations": [
+    {
+      "id": 7001,
+      "name": "Pacific Union",
+      "leader": {
+        "id": 5002,
+        "name": "South Korea"
+      },
+      "members": [
+        {
+          "id": 5002,
+          "name": "South Korea"
+        },
+        {
+          "id": 5003,
+          "name": "North Korea"
+        }
+      ],
+      "leader_can_veto": false
+    }
+  ],
+  "player_objectives": [
+    {
+      "name": "Investigate the alien presence",
+      "type": "Milestone",
+      "text": "Complete the tech Example Tech.",
+      "needs": [
+        {
+          "kind": "tech",
+          "data_name": "ExampleTech",
+          "name": "Example Tech",
+          "or": "Project_Example"
+        }
+      ],
+      "count": 1.0,
+      "progress": 0.0
+    }
+  ]
+}

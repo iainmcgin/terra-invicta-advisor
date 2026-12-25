@@ -1,0 +1,219 @@
+# Builds and tests the mod and the server. A tag such as v0.9.2 also makes a draft release, with
+# every file signed by cosign. SECURITY: only the release job may sign or write, and it runs no
+# code of this repository: it takes the files that the other jobs built.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  mod:
+    name: mod DLL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The tag is the server's version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: grep -qxF "version = \"${TAG#v}\"" server/Cargo.toml
+      # The game's own files cannot be used here. ref/ has stand-ins with only names and signatures.
+      - name: Build
+        run: REFS=ref ./build.sh
+      - name: Package
+        run: ./package.sh
+      - name: Test
+        run: dotnet test tests/Advisor.Tests
+      - name: The server loads what the mod writes
+        run: cargo test --locked --manifest-path server/Cargo.toml --test contract -- --ignored csharp_output_loads
+      - name: SHA-256
+        run: sha256sum build/package/TerraInvictaAdvisor/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mod
+          path: build/package/
+          if-no-files-found: error
+
+  # Only Windows locks a file that is being read, so only there can this one test run.
+  lock:
+    name: mod's file lock test
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/Advisor.Tests --filter FullyQualifiedName~Real_lock
+
+  server:
+    name: server (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { name: linux, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Not for tags: what is released is built without a cache that another run filled.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          workspaces: server
+      # From the root, where .cargo/config.toml is found. Do not set RUSTFLAGS: it would replace that file.
+      - name: Format
+        if: matrix.name == 'linux'
+        run: cargo fmt --manifest-path server/Cargo.toml -- --check
+      - name: Lint
+        run: cargo clippy --locked --manifest-path server/Cargo.toml --all-targets --target ${{ matrix.target }} -- -D warnings
+      - name: Test
+        run: cargo test --locked --manifest-path server/Cargo.toml --target ${{ matrix.target }}
+      - name: Build
+        run: cargo build --locked --release --manifest-path server/Cargo.toml --target ${{ matrix.target }}
+      - name: Starts without the Visual C++ runtime
+        if: matrix.name == 'windows'
+        run: |
+          if grep -aqiE 'vcruntime140|msvcp140' server/target/${{ matrix.target }}/release/terra-invicta-advisor.exe; then
+            echo "The program needs the Visual C++ runtime"; exit 1
+          fi
+      - name: Collect
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cp server/target/${{ matrix.target }}/release/terra-invicta-advisor${{ matrix.name == 'windows' && '.exe' || '' }} dist/
+          cp LICENSE dist/LICENSE.txt
+          cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" dist/RUST-LIBRARY-LICENSES.html
+          sha256sum dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  licenses:
+    name: licenses of the libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      URL: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz
+      SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Stops at a license that server/about.toml does not allow.
+      - name: Write THIRD_PARTY.txt
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/about.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/about.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/about"
+          tar -xzf "$RUNNER_TEMP/about.tar.gz" -C "$RUNNER_TEMP/about" --strip-components 1
+          mkdir -p dist
+          cd server
+          "$RUNNER_TEMP/about/cargo-about" generate --locked --fail about.hbs -o ../dist/THIRD_PARTY.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licenses
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: sign and draft a release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [mod, lock, server, licenses]
+    # Its rules, on GitHub, can ask a person to approve before anything is signed.
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the draft release
+      id-token: write # the identity that signs
+      attestations: write # stored with the repository, for `gh attestation verify`
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Name the files
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir out
+          mod=$(jq -r .Version in/mod/TerraInvictaAdvisor/ModInfo.json)
+          (cd in/mod && zip -X -r "../../out/terra-invicta-advisor-mod-$mod.zip" TerraInvictaAdvisor)
+          chmod +x in/server-linux/terra-invicta-advisor
+          for system in windows linux; do
+            cp in/licenses/THIRD_PARTY.txt "in/server-$system/"
+            (cd "in/server-$system" && zip -X -r "../../out/terra-invicta-advisor-server-${VERSION#v}-$system-x64.zip" .)
+          done
+          cp in/server-linux/LICENSE.txt out/
+          (cd out && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      # Two ways to check a file, both in README.md: GitHub's attestation for `gh`, and a signature for cosign.
+      # Attestations need a public repository, or this step fails.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/*
+      # Keyless: the certificate names this workflow and tag.
+      - name: Sign
+        run: |
+          set -euo pipefail
+          cd out
+          for file in *; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+          done
+      - name: Check the signatures as a user would
+        env:
+          IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd out
+          for bundle in *.sigstore.json; do
+            cosign verify-blob --bundle "$bundle" --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "${bundle%.sigstore.json}"
+            gh attestation verify "${bundle%.sigstore.json}" --repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build.yml"
+          done
+      # A draft: a person reads it and publishes it.
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.ref_name }}
+        run: gh release create "$VERSION" --verify-tag --draft --title "$VERSION" --generate-notes out/*

@@ -1,0 +1,40 @@
+# For `cargo about`, which writes THIRD_PARTY.txt: the licenses of all that is in the program.
+# A license that is not in this list stops it, so that a person looks at it first.
+accepted = ["Apache-2.0", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+# These only run while it is built or tested.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }
+
+# These packages come without the text of their license, which has the copyright line. It is taken from
+# the commit in their repository that they were made from.
+[jsonschema-graph.clarify]
+license = "MIT"
+[[jsonschema-graph.clarify.git]]
+path = "LICENSE"
+checksum = "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+
+[jsonschema-regex.clarify]
+license = "MIT"
+[[jsonschema-regex.clarify.git]]
+path = "LICENSE"
+checksum = "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+
+[jsonschema-value.clarify]
+license = "MIT"
+[[jsonschema-value.clarify.git]]
+path = "LICENSE"
+checksum = "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+
+[uuid-simd.clarify]
+license = "MIT"
+[[uuid-simd.clarify.git]]
+path = "LICENSE"
+checksum = "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d"
+
+[vsimd.clarify]
+license = "MIT"
+[[vsimd.clarify.git]]
+path = "LICENSE"
+checksum = "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d"

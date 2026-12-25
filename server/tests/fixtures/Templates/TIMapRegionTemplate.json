@@ -1,0 +1,6 @@
+[
+  // `latitude` is another number, which does not count.
+  { "dataName": "map_North", "latitude": 60, "boostLatitude": 37.3 },
+  { "dataName": "map_South", "latitude": 60, "boostLatitude": -36.1 },
+  { "dataName": "map_Equator", "latitude": 60, "boostLatitude": 0 }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "dataName": "globalConfig", // see https://example.invalid/keys
+    /* costs, "quoted" */
+    "note": "not // a comment, nor /* this */ and \" is escaped",
+    "debug_secret": 7,
+    "nationalInvestmentArmyFactorHome": 0.25,
+    "nationalInvestmentArmyFactorAway": 3,
+    "nationalInvestmentNavyFactor": 1.0,
+    "priority_ECO": 4,
+    "priority_OPP": 6,
+    "priority_DEF": 77,
+    "priority_BOO": 2,
+    "priority_MC": 25,
+    "priority_DEV": 1,
+    "priority_FLI": 50,
+    "priority_KNO": 1,
+    "priority_ARM": 60,
+    "priority_NAV": 100
+  }
+]

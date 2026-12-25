@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Odds",
+  "description": "odds.dat: mission chances from one sweep, for the player's own councilors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "session", "game_date", "complete", "evaluations", "cap", "entries", "not_computed", "skipped_missions", "errors"],
+  "properties": {
+    "format_version": { "type": "integer", "const": 1 },
+    "session": { "type": "string", "description": "Matches `session` in the snapshot of the same campaign load." },
+    "game_date": { "type": "string", "format": "date", "description": "In-game date of the sweep, YYYY-MM-DD." },
+    "complete": { "type": "boolean", "description": "False when a chance could be neither computed nor worked out. Whatever is missing then has a row in `not_computed` or an entry in `errors`." },
+    "evaluations": { "type": "integer", "description": "Chances that the game computed in this sweep. `certain` entries are not counted." },
+    "cap": { "type": "integer", "description": "Most evaluations one sweep makes." },
+    "entries": { "type": "array", "items": { "$ref": "#/definitions/Entry" } },
+    "not_computed": { "type": "array", "items": { "$ref": "#/definitions/NotComputed" } },
+    "skipped_missions": { "type": "array", "items": { "$ref": "#/definitions/SkippedMission" }, "description": "Missions a councilor can be assigned that the mod never evaluates, because listing their targets could draw from the game's random numbers. They do not make `complete` false." },
+    "errors": { "type": "array", "items": { "type": "string" } }
+  },
+  "definitions": {
+    "Ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "description": "Game state ID, or negative: a temporary number for a councilor the player cannot identify, different in each file and each write." },
+        "name": { "type": "string", "description": "Name as the player's screens show it; may be \"Unknown\", for a target with its place in brackets." }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["councilor", "mission", "mission_name", "target", "certain", "resource", "chances"],
+      "properties": {
+        "councilor": { "$ref": "#/definitions/Ref" },
+        "mission": { "type": "string", "description": "Mission template dataName." },
+        "mission_name": { "type": "string", "description": "Mission display name." },
+        "target": { "$ref": "#/definitions/Ref" },
+        "certain": { "type": "boolean", "description": "True for an automatic mission." },
+        "resource": { "type": ["string", "null"], "description": "FactionResource name that is spent. Null: the mission has no cost." },
+        "chances": { "type": "array", "items": { "$ref": "#/definitions/Chance" }, "description": "Computed chances, ascending by spend, one item per distinct spend: spend levels that come to the same amount are merged, and a merged level is not listed in `not_computed`. Between those levels come the other amounts that the slider allows, if they could be worked out, and then the next amount above the stock, marked `above_stock`. When `certain`: one item, the fixed cost (0 if none) with chance 1." }
+      }
+    },
+    "Chance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spend", "chance"],
+      "properties": {
+        "spend": { "type": "number", "description": "Amount of `resource`, not the slider step." },
+        "chance": { "type": "number", "description": "Success fraction, 0 to 1, truncated as the screen shows it." },
+        "worked_out": { "type": "boolean", "description": "True: the mod worked the chance out from the game's chances at other amounts, by the game's formula. Rarely 0.01 off. Left out: the game computed it, as always with an older mod." },
+        "above_stock": { "type": "boolean", "description": "True: the player cannot pay this `spend` now. It is the next step of the slider above what the stock allows, and shows what more of `resource` would bring. At most one, the last; always `worked_out`. Left out: the player can pay it, or an older mod wrote the file." }
+      }
+    },
+    "SkippedMission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["councilor", "mission", "mission_name"],
+      "properties": {
+        "councilor": { "$ref": "#/definitions/Ref" },
+        "mission": { "type": "string", "description": "Mission template dataName." },
+        "mission_name": { "type": "string", "description": "Mission display name." }
+      }
+    },
+    "NotComputed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["councilor", "mission", "mission_name", "spend_level", "targets_missing"],
+      "properties": {
+        "councilor": { "$ref": "#/definitions/Ref" },
+        "mission": { "type": "string", "description": "Mission template dataName." },
+        "mission_name": { "type": "string", "description": "Mission display name." },
+        "spend_level": { "type": "string", "enum": ["zero", "max", "half", "quarter"] },
+        "targets_missing": { "type": "integer", "description": "Listed targets with no chance at this level." }
+      }
+    }
+  }
+}

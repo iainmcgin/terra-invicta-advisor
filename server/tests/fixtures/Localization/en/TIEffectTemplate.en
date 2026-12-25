@@ -1,0 +1,6 @@
+TIEffectTemplate.description.Effect_WarnOfSleepwalks=-Sleepwalks are seen {18} sooner		// 18: a percentage
+TIEffectTemplate.description.Effect_StopSleepwalks=-Sleepwalks end
+TIEffectTemplate.description.Effect_CallTheNest=-The nest answers
+TIEffectTemplate.description.Effect_CheaperKites=-Kites cost {4} less
+TIEffectTemplate.description.Effect_BetterTelescopes=-Telescopes see {8} further
+TIEffectTemplate.description.Effect_Unlock_HushedBeacon=<skip/>

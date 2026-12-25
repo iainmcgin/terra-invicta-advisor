@@ -1,0 +1,39 @@
+[
+  {
+    "dataName": "Shed",
+    "friendlyName": "Garden Shed",
+    "alienModule": false,
+    "crew": 1,
+    "unlocksProjectName": "Project_HushedBeacon",
+    "baseIconResource": "habmodules/base_T1_Nest",
+    "specialRules": [
+      "WhisperTower",
+      "PowerFirst"
+    ],
+    "incomeMoney_month": 3,
+    "incomeExotics_month": 4,
+    "weightedBuildMaterials": {
+      "metals": 0.5,
+      "exotics": 0.1
+    },
+    "supportMaterials_month": {
+      "money": 1,
+      "antimatter": 0.2
+    }
+  },
+  {
+    "dataName": "KiteBay",
+    "friendlyName": "Kite Bay",
+    "alienModule": false,
+    "crew": 2,
+    "requiredProjectName": "Project_Kite",
+    "upgradesFromName": "WhisperTower"
+  },
+  {
+    "dataName": "WhisperTower",
+    "friendlyName": "Tower of Whispers",
+    "alienModule": false,
+    "crew": 31337,
+    "requiredProjectName": "Project_HushedBeacon"
+  }
+]

@@ -1,0 +1,4 @@
+// Hand-written, in the format of the game's text files.
+TITraitTemplate.displayName.Government=Government
+TITraitTemplate.description.Government=Knows the right doors.
+UI.Traits.Government=-Opens doors.

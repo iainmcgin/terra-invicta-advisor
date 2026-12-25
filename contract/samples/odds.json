@@ -1,0 +1,122 @@
+{
+  "format_version": 1,
+  "session": "3f2a9c1e-7b4d-4e21-9a55-0c8d6f1b2e47",
+  "game_date": "2027-03-15",
+  "complete": false,
+  "evaluations": 4,
+  "cap": 4,
+  "entries": [
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "GainInfluence",
+      "mission_name": "Control Nation",
+      "target": {
+        "id": 5003,
+        "name": "North Korea"
+      },
+      "certain": false,
+      "resource": "Influence",
+      "chances": [
+        {
+          "spend": 0.0,
+          "chance": 0.12
+        },
+        {
+          "spend": 8.0,
+          "chance": 0.32,
+          "worked_out": true
+        },
+        {
+          "spend": 16.0,
+          "chance": 0.41
+        },
+        {
+          "spend": 32.0,
+          "chance": 0.5,
+          "worked_out": true,
+          "above_stock": true
+        }
+      ]
+    },
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "GainInfluence",
+      "mission_name": "Control Nation",
+      "target": {
+        "id": 5001,
+        "name": "São Tomé and Príncipe"
+      },
+      "certain": false,
+      "resource": "Influence",
+      "chances": [
+        {
+          "spend": 0.0,
+          "chance": 0.63
+        },
+        {
+          "spend": 16.0,
+          "chance": 0.89
+        }
+      ]
+    },
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "Advise",
+      "mission_name": "Advise",
+      "target": {
+        "id": 5002,
+        "name": "South Korea"
+      },
+      "certain": true,
+      "resource": "Influence",
+      "chances": [
+        {
+          "spend": 5.0,
+          "chance": 1.0
+        }
+      ]
+    }
+  ],
+  "not_computed": [
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "GainInfluence",
+      "mission_name": "Control Nation",
+      "spend_level": "half",
+      "targets_missing": 2
+    },
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "GainInfluence",
+      "mission_name": "Control Nation",
+      "spend_level": "quarter",
+      "targets_missing": 2
+    }
+  ],
+  "skipped_missions": [
+    {
+      "councilor": {
+        "id": 6001,
+        "name": "Amara Okafor"
+      },
+      "mission": "ResistWin",
+      "mission_name": "Close the Gate"
+    }
+  ],
+  "errors": []
+}

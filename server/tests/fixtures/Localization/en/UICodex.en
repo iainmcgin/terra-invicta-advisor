@@ -1,0 +1,25 @@
+UI.Codex.fx_intro.Title=Getting Started 
+UI.Codex.fx_intro0=Read this first.<br/><br/>Then <h>explore</h>.
+UI.Codex.fx_stores.Title=Stores
+UI.Codex.fx_stores0=<color=#FFFFFFFF><sprite name="barn"></color>Barn<br/>Holds what you gather.
+UI.Codex.fx_stores1=<size=145%>Cost</size> of <color=#FFFFFFFF><sprite name="influence"></color> to run, marked with a symbol <sprite name=wet_floor>. Less if x <3 or y > 4.			// a comment
+UI.Codex.fx_stores3=Never shown, because line 2 is missing.
+UI.Codex.fx_grain.Title=Grain
+UI.Codex.fx_grain0=<LOC,UI.GeneralControls.GrainDetail>
+UI.Codex.fx_grain1=<LOC,UI.GeneralControls.NoSuchText>
+UI.Codex.fx_ember.Title=Ember
+UI.Codex.fx_ember0=Zorbium glows in the dark.
+UI.Codex.fx_tide.Title=Tide
+UI.Codex.fx_tide0=Tides follow the moons.
+UI.Codex.fx_lamps.Title=Lamps
+UI.Codex.fx_lamps0=<LOC,UI.GeneralControls.LampDetail>
+UI.Codex.fx_emberHabits.Title=Habits
+UI.Codex.fx_emberHabits0=Zorbium habits.
+UI.Codex.fx_work.Title=Work
+UI.Codex.fx_work0=Workers tire. Rest lowers their fatigue. Songs lower it too.
+UI.Codex.fx_habits.Title=Habits
+UI.Codex.fx_habits0=Habits form slowly.
+UI.Codex.fx_workGrain.Title=Grain
+UI.Codex.fx_workGrain0=Milling it is work.
+UI.Codex.fx_shield.Title=Shield Wall
+UI.Codex.fx_shield0=A zorbium wall.

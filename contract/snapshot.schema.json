@@ -1,0 +1,449 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Snapshot",
+  "description": "snapshot.dat: what the player's faction can see. In every record, a null field (or missing map key) named in `unknown` is hidden; a null field not named there means none. A field that is not required is left out, not null, when it has no value: it is hidden if named in `unknown`, not known if an older mod wrote the file, and none otherwise.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "mod_version", "game_version", "session", "pass_start_date", "game_date", "player_faction", "mission_phase_active", "notes", "errors", "factions", "nations", "councilors", "habs", "fleets", "research", "alien"],
+  "properties": {
+    "format_version": { "type": "integer", "const": 1 },
+    "mod_version": { "type": "string" },
+    "game_version": { "type": "string" },
+    "session": { "type": "string", "description": "New on each campaign load." },
+    "session_start_date": { "type": "string", "format": "date", "description": "In-game date at which the campaign was loaded or made for this session. Changes only with `session`. In the same campaign, what an earlier session recorded after this date is of a future that the player has left. Left out unless the mod saw the load itself, because a wrong date does harm both ways: too late keeps records that never happened, and too early drops true ones. Without it, conclude nothing." },
+    "campaign_id": { "type": "string", "description": "The same in every save of one campaign, and different in another. A hash, with no meaning of its own. Left out when the save has nothing to make it from." },
+    "pass_start_date": { "type": "string", "format": "date", "description": "In-game date when collection of this file began, YYYY-MM-DD." },
+    "game_date": { "type": "string", "format": "date", "description": "In-game date when collection finished, YYYY-MM-DD." },
+    "player_faction": { "$ref": "#/definitions/Ref" },
+    "mission_phase_active": { "type": "boolean" },
+    "notes": { "type": "array", "items": { "type": "string" }, "description": "Remarks for the reader. Never names or counts a hidden thing." },
+    "errors": { "type": "array", "items": { "type": "string" }, "description": "Reads that failed. Never names or counts a hidden thing." },
+    "factions": { "type": "array", "items": { "$ref": "#/definitions/Faction" } },
+    "nations": { "type": "array", "items": { "$ref": "#/definitions/Nation" } },
+    "councilors": { "type": "array", "items": { "$ref": "#/definitions/Councilor" }, "description": "The player's own, and others whose location is known." },
+    "habs": { "type": "array", "items": { "$ref": "#/definitions/Hab" }, "description": "Habs the player can see." },
+    "fleets": { "type": "array", "items": { "$ref": "#/definitions/Fleet" }, "description": "Fleets with ships that the player can see." },
+    "space_bodies": { "type": "array", "items": { "$ref": "#/definitions/SpaceBody" }, "description": "Those with sites for a base, and those the player can launch to. The game lists every body to every player." },
+    "orgs": { "type": "array", "items": { "$ref": "#/definitions/Org" }, "description": "The player's market and pool, and the orgs of the player's councilors. Never those of other factions: see `other_orgs`." },
+    "other_orgs": { "type": "array", "items": { "$ref": "#/definitions/OtherOrg" }, "description": "Orgs of other factions that the player's screens show now, outside a trade. Not all that they have: whose orgs are hidden or could not all be read is in `unknown` of the councilor (`orgs`) and of the faction (`pool_orgs`), and none of those orgs are here. Of a councilor with `orgs`, all are here. Left out: could not be read, or an older mod." },
+    "research": { "$ref": "#/definitions/Research" },
+    "alien": { "$ref": "#/definitions/Alien" },
+    "mission_log": { "type": "array", "items": { "$ref": "#/definitions/MissionReport" }, "description": "The newest entries of the game's mission log that are for the player, newest first, at most 30. Left out: could not be read." },
+    "events": { "type": "array", "items": { "$ref": "#/definitions/ToldEvent" }, "description": "What the game told the player of crackdowns, purges, coups, lost and gained control points, attacks on councilors, orgs, projects and habs, habs of other human factions when the player detected them, and alien activity on Earth, newest first, at most 60. Some are in `mission_log` too. Left out: could not be read." },
+    "federations": { "type": "array", "items": { "$ref": "#/definitions/Federation" }, "description": "Federations of nations. Left out: could not be read." },
+    "player_objectives": { "type": "array", "items": { "$ref": "#/definitions/PlayerObjective" }, "description": "The player's unlocked objectives that are not done yet, as the objectives screen shows them. Left out: could not be read." }
+  },
+  "definitions": {
+    "Ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "description": "Game state ID, or negative: a temporary number for a councilor the player cannot identify, different in each file and each write." },
+        "name": { "type": "string", "description": "Name as the player's screens show it; may be \"Unknown\", for a target with its place in brackets." }
+      }
+    },
+    "Faction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "is_player", "is_alien", "resources", "monthly_income", "mission_control_used", "mission_control_capacity", "current_projects", "completed_projects", "objectives", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "is_player": { "type": "boolean" },
+        "is_alien": { "type": "boolean" },
+        "resources": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Stockpiles by FactionResource name: Money, Influence, Operations, Boost, Water, Volatiles, Metals, NobleMetals, Fissiles, Antimatter, Exotics. Every key is present unless hidden; a hidden key is listed in `unknown` as `resources.Antimatter` and so on. For other factions, rounded as their Intel panel shows them. Null: the whole map is hidden." },
+        "monthly_income": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Net income per month, keyed as `resources` under the same conditions, plus Research. Every key is present unless hidden or not ready; such a key is listed in `unknown` as `monthly_income.Antimatter` and so on. For another faction rounded as the Intel screen shows it, and not ready after a load until the next day. An older mod wrote it for the player only." },
+        "mission_control_used": { "type": ["number", "null"], "description": "Mission control in use. Null: hidden or not ready." },
+        "mission_control_capacity": { "type": ["number", "null"], "description": "Total mission control, not the amount left over. Null: hidden or not ready." },
+        "control_point_capacity": { "type": ["number", "null"], "description": "Total control point capacity, not the amount left over. The player's faction only; null for others. Absent in files of mods before this field." },
+        "control_point_use": { "type": ["number", "null"], "description": "Capacity that the faction's control points use now. One with benefits_disabled uses none. The player's faction only; null for others. Absent in files of mods before this field." },
+        "current_projects": { "type": ["array", "null"], "items": { "type": "string" }, "description": "dataNames of the projects it has started, in a slot or paused. Null: hidden." },
+        "completed_projects": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Project template dataNames. Null: hidden." },
+        "objectives": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Unlocked objectives, display names. Null: hidden." },
+        "treaties": { "type": "array", "items": { "type": "string" }, "description": "In force between this faction and the player: Truce, NAP (non-aggression pact), Intel (both share intel). Empty: none. Left out for the player's own faction. In `unknown`: the Intel screen has no panel for it (aliens, a defeated faction), or could not be read." },
+        "pool_orgs": { "type": "array", "items": { "type": "string" }, "description": "Orgs that it has with no councilor and that a councilor of the player could take over now, display names; `other_orgs` has the rest about them. An org that is gone from here can still be theirs: the list depends on where the player's councilors may go and which orgs the player may have. Left out and in `unknown`: hidden, not all could be read, or no councilor of the player on Earth can start such a mission now. Left out for the player's own faction." },
+        "unknown": { "type": "array", "items": { "type": "string" }, "description": "Hidden fields; `resources.X` or `monthly_income.X` for a hidden map key." }
+      }
+    },
+    "Nation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "gdp", "per_capita_gdp", "population", "democracy", "education", "inequality", "cohesion", "unrest", "sustainability", "military_tech", "nuclear_weapons", "armies", "research_month", "boost_month", "funding_month", "mission_control", "executive_faction", "control_points", "public_opinion", "wars", "allies", "rivals", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "gdp": { "type": "number", "description": "Dollars." },
+        "per_capita_gdp": { "type": "number", "description": "Dollars per person." },
+        "population": { "type": "number", "description": "People (not millions)." },
+        "democracy": { "type": "number", "description": "Game score." },
+        "education": { "type": "number", "description": "Game score." },
+        "inequality": { "type": "number", "description": "Game score." },
+        "cohesion": { "type": "number", "description": "Game score." },
+        "unrest": { "type": "number", "description": "Game score." },
+        "unrest_rest_value": { "type": "number", "description": "The value that `unrest` drifts to (0 to 10), as it is now. In `unknown`: could not be read." },
+        "unrest_change_month": { "type": "number", "description": "What the drift adds to `unrest` at the start of the next month; negative when it falls. In `unknown`: could not be read." },
+        "sustainability": { "type": "number", "description": "The value as the screen shows it (higher is better, at most 10), not the raw game value." },
+        "military_tech": { "type": ["number", "null"], "description": "Military tech level. Null: no military." },
+        "control_point_cost": { "type": ["number", "null"], "description": "Control point capacity that each control point here uses. Null: could not be read. Absent in files of mods before this field." },
+        "nuclear_weapons": { "type": "integer" },
+        "armies": { "type": "integer", "description": "Standard armies." },
+        "research_month": { "type": ["number", "null"], "description": "Research points per month. Null and in `unknown`: could not be read." },
+        "investment_points_month": { "type": "number", "description": "Investment points per month, to 2 decimals. Each control point spends an equal share. In `unknown`: could not be read." },
+        "direct_investment_limit": { "type": "integer", "description": "Investment points that can be bought here in a calendar year, by all factions and for all priorities together. In `unknown`: could not be read." },
+        "direct_investment_left": { "type": "integer", "description": "What is left of `direct_investment_limit` this year. In `unknown`: could not be read." },
+        "direct_investment": { "type": "array", "items": { "$ref": "#/definitions/InvestmentPrice" }, "description": "Prices of direct investment for the player. Only where the player holds a control point; otherwise in `unknown`." },
+        "federation": { "$ref": "#/definitions/Ref", "description": "Left out: in none." },
+        "can_leave_federation": { "type": "boolean", "description": "Whether the player can take the nation out of its federation now, apart from what that costs. Only for a nation in a federation whose executive control point the player holds." },
+        "leave_federation_blocked_by": { "type": "array", "items": { "type": "string" }, "description": "The game's own lines for the conditions that are not met. Only with `can_leave_federation`. Empty: none." },
+        "boost_month": { "type": "number", "description": "Boost per month that the nation itself makes, before a federation shares it." },
+        "funding_month": { "type": "number", "description": "Space funding of the nation itself, money per month, before a federation shares it." },
+        "boost_month_shared": { "type": "number", "description": "Boost per month that the nation has after its federation shares it. Its control points divide this, not `boost_month`. Left out: in no federation, so the same as `boost_month`." },
+        "funding_month_shared": { "type": "number", "description": "The same for `funding_month`." },
+        "funding_limit_month": { "type": "number", "description": "The most that Funding priorities can raise `funding_month` to, as it is now. It follows the GDP." },
+        "space_program": { "type": "boolean", "description": "The nation or its federation has a space program, so the Boost priority is open to it." },
+        "boost_per_completion": { "type": "number", "description": "What one completed Boost priority adds to `boost_month`, at the region of the nation nearest the equator. The game builds there if the nation has no launch facility yet, and otherwise nearly always where one stands. Left out: no space program, so the screen does not show it." },
+        "boost_per_completion_low": { "type": "number", "description": "The same at the region furthest from the equator. Left out if it is the same number." },
+        "priority_progress": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Investment points gathered towards the next completion of each national priority, by its name as in `priorities` of a control point. A priority that is not here has none, or is not open to the nation now." },
+        "regions": { "type": "array", "items": { "type": "string" }, "description": "dataName in TIRegionTemplate.json of each region that the nation holds now, also of occupied ones. Its `mapRegionName` there leads to `boostLatitude` in TIMapRegionTemplate.json." },
+        "navies": { "type": "integer", "description": "Armies with a navy attached." },
+        "navies_max": { "type": "integer", "description": "The most navies that the nation could have, as it is now. 0: no coast, no military or too few control points." },
+        "mission_control": { "type": "integer" },
+        "executive_faction": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Null: nobody holds the executive." },
+        "control_points": { "type": "array", "items": { "$ref": "#/definitions/ControlPoint" } },
+        "public_opinion": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Fraction (0 to 1) by faction name, plus `Undecided`." },
+        "wars": { "type": "array", "items": { "$ref": "#/definitions/Ref" }, "description": "Nations at war with this one." },
+        "allies": { "type": "array", "items": { "$ref": "#/definitions/Ref" }, "description": "Allied nations." },
+        "rivals": { "type": "array", "items": { "$ref": "#/definitions/Ref" }, "description": "Rival nations." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Federation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "leader", "members", "leader_can_veto"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "leader": { "$ref": "#/definitions/Ref" },
+        "members": { "type": "array", "items": { "$ref": "#/definitions/Ref" }, "description": "All member nations, with the leader." },
+        "leader_can_veto": { "type": "boolean", "description": "The leader can refuse to let a member leave." }
+      }
+    },
+    "PlayerObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "text", "needs"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "description": "Game ObjectiveType name." },
+        "text": { "type": "string", "description": "What must be done, without the story." },
+        "needs": { "type": "array", "items": { "$ref": "#/definitions/Needed" }, "description": "The techs and projects that the screen names as still needed. Empty: it names none." },
+        "count": { "type": "number", "description": "How much must be reached. Left out: the screen gives no number." },
+        "progress": { "type": "number", "description": "How much of `count` is reached. Left out: the screen gives no number." }
+      }
+    },
+    "Needed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "data_name", "name"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["tech", "project"] },
+        "data_name": { "type": "string", "description": "Template dataName, as in `research`." },
+        "name": { "type": "string", "description": "Display name." },
+        "or": { "type": "string", "description": "dataName of a tech or project that does as well: one of the two is enough. Left out: none does." }
+      }
+    },
+    "OutpostPrice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost"],
+      "properties": {
+        "cost": { "type": "object", "additionalProperties": { "type": "number" }, "description": "By resource, as in `launches`." },
+        "days": { "type": "number", "description": "Until it has arrived and is done. Left out under the conditions under which `days` of a launch is null." }
+      }
+    },
+    "InvestmentPrice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priority", "cost", "can_buy"],
+      "properties": {
+        "priority": { "type": "string", "description": "Name on the screen, as in `priorities` of a control point." },
+        "cost": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Of one investment point: Money, Influence and Operations. Empty: free." },
+        "can_buy": { "type": "integer", "description": "The most points that the player may buy for this priority now, whether or not they can pay. All priorities share `direct_investment_left`. 0: none." }
+      }
+    },
+    "ControlPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faction", "type", "executive", "defended", "benefits_disabled"],
+      "properties": {
+        "faction": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Null: unowned." },
+        "type": { "type": "string", "description": "Game ControlPointType name." },
+        "executive": { "type": "boolean" },
+        "defended": { "type": "boolean" },
+        "benefits_disabled": { "type": "boolean" },
+        "disabled_until": { "type": "string", "format": "date", "description": "When `benefits_disabled` ends." },
+        "defended_until": { "type": "string", "format": "date", "description": "When `defended` ends." },
+        "priorities": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Weight (1 to 3) of each national priority that this control point spends its investment points on, by the name on the screen. A priority that is not here has weight 0. Left out: could not be read." }
+      }
+    },
+    "Councilor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "is_mine", "faction", "job", "location", "attributes", "traits", "orgs", "missions", "current_mission", "mission_target", "turned", "unknown"],
+      "properties": {
+        "id": { "type": "integer", "description": "Game state ID, or negative: a temporary number for a councilor the player cannot identify, different in each file and each write." },
+        "name": { "type": "string", "description": "\"Unknown\", with `name` in `unknown`, when hidden." },
+        "is_mine": { "type": "boolean", "description": "False says nothing about whose councilor it is." },
+        "faction": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }] },
+        "job": { "type": ["string", "null"], "description": "Display name." },
+        "location": { "type": ["string", "null"], "description": "Display name, as last shown to the player. Null and in `unknown`: hidden, including when the place is a fleet the player has no name for." },
+        "attributes": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "By CouncilorAttribute name. `Loyalty` is the true value, `ApparentLoyalty` what is shown without it." },
+        "traits": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Display names. May be incomplete when `traits` is in `unknown`." },
+        "orgs": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Display names." },
+        "missions": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Missions the councilor has, display names." },
+        "current_mission": { "type": ["string", "null"], "description": "Display name. Null and not in `unknown`: no mission." },
+        "mission_target": { "type": ["string", "null"], "description": "Display name. Null and not in `unknown`: no target. Null and in `unknown`: hidden, including when the target is a fleet the player has no name for." },
+        "xp": { "type": "integer", "description": "Not spent yet. Own councilors only." },
+        "augmentations": { "type": "array", "items": { "$ref": "#/definitions/Augmentation" }, "description": "What the \"Spend XP\" panel offers now. Own councilors only." },
+        "turned": { "type": ["boolean", "null"], "description": "Null with `turned` in `unknown`: the player cannot tell, even for own councilors." },
+        "unknown": { "type": "array", "items": { "type": "string" }, "description": "Hidden fields; `attributes.X` for a hidden map key." }
+      }
+    },
+    "Augmentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attribute", "gains", "loses", "xp", "cost", "affordable"],
+      "properties": {
+        "attribute": { "type": ["string", "null"], "description": "CouncilorAttribute name: +1 to it." },
+        "gains": { "type": ["string", "null"], "description": "Trait display name." },
+        "loses": { "type": ["string", "null"], "description": "Trait display name. With `gains`: an upgrade that replaces it." },
+        "xp": { "type": "integer" },
+        "cost": { "type": "object", "additionalProperties": { "type": "number" }, "description": "By resource, besides the XP." },
+        "affordable": { "type": "boolean", "description": "The councilor has the XP and the player the resources." }
+      }
+    },
+    "Construction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "completion"],
+      "properties": {
+        "module": { "type": "string", "description": "Display name, as in `modules`." },
+        "completion": { "type": ["string", "null"], "format": "date", "description": "Null for the aliens' modules, where the game shows only that they are being built, and for a module that is being decommissioned." }
+      }
+    },
+    "Hab": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "faction", "type", "tier", "location", "modules", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "faction": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Null: no owner." },
+        "type": { "type": "string", "description": "Game HabType name: Station or Base." },
+        "tier": { "type": "integer" },
+        "location": { "type": "string", "description": "Display name." },
+        "modules": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Module display names, one per module." },
+        "under_construction": { "type": "array", "items": { "$ref": "#/definitions/Construction" }, "description": "Those of `modules` that are still being built. Empty: none." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Fleet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "faction", "location", "destination", "ship_count", "ship_classes", "delta_v_kps", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "description": "\"Unknown\", with `name` in `unknown`, when the game has no name for the player." },
+        "faction": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Null: no owner." },
+        "location": { "type": ["string", "null"], "description": "Dock or orbit display name. Null: in transit." },
+        "destination": { "type": ["string", "null"], "description": "Display name. Null and not in `unknown`: no transfer. Null and in `unknown`: hidden, including when the destination is a fleet the player has no name for." },
+        "ship_count": { "type": ["integer", "null"] },
+        "ship_classes": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Class display name of each ship." },
+        "delta_v_kps": { "type": ["number", "null"], "description": "Remaining delta-v, km/s." },
+        "arrival": { "type": "string", "format": "date", "description": "When the transfer ends. None: no transfer. If it has a second leg, this is the end of that one, as on the game's screens, and `destination` is where the first ends." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "SpaceBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "orbits", "survey", "survey_due", "can_send_probe", "launches", "mine_boost", "sites", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "orbits": { "type": ["string", "null"], "description": "What it goes around." },
+        "survey": { "type": "string", "enum": ["done", "probe_on_its_way", "fleet_surveying", "none"], "description": "The player's own prospecting. Only a survey that is done allows a base." },
+        "survey_due": { "type": ["string", "null"], "format": "date", "description": "When a survey under way ends. Null: none is under way." },
+        "can_send_probe": { "type": ["boolean", "null"], "description": "Whether the game offers a probe, whatever it costs." },
+        "launches": { "type": ["array", "null"], "items": { "$ref": "#/definitions/Launch" }, "description": "What the player can launch there from Earth now, whatever it costs." },
+        "mine_boost": { "type": ["number", "null"], "description": "Boost to send a tier 1 mine (Outpost Mining Complex) from Earth. The screen gives it for every body with sites, also before the player can build one. Null: no sites." },
+        "sites": { "type": "array", "items": { "$ref": "#/definitions/HabSite" } },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "to", "cost", "days"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["probe", "outpost", "platform"], "description": "outpost: the core of a tier 1 base. platform: the core of a tier 1 station." },
+        "to": { "type": ["string", "null"], "description": "The site or orbit with the lowest Boost cost, for which the cost is. Null for a probe, and if the player cannot pay or has too little free mission control: the game then does not show it." },
+        "cost": { "type": "object", "additionalProperties": { "type": "number" }, "description": "By resource, for a launch from Earth." },
+        "days": { "type": ["number", "null"], "description": "Until it has arrived and is done. Null: the game shows it only if the player can pay and, for a hab, has the mission control. For a hab, also null while the game's stored mission control is stale." }
+      }
+    },
+    "HabSite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["site", "irradiated", "monthly_output", "lowest_output", "highest_output", "base", "base_owner", "unknown"],
+      "properties": {
+        "irradiated": { "type": ["boolean", "null"], "description": "True: modules there need more metal, so they are heavier and dearer." },
+        "site": { "type": "string", "description": "Its name." },
+        "monthly_output": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "What a basic mine would yield, by resource, only what is not 0. Null: not surveyed." },
+        "lowest_output": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Before a survey: the least it can be. Null: surveyed." },
+        "highest_output": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Before a survey: the most it can be. Null: surveyed." },
+        "base": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "The base on it, planned or built. Null: none that the player knows of." },
+        "base_owner": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }] },
+        "free": { "type": "boolean", "description": "Whether nobody has a base there, planned or built, as the filter \"No Faction Presence\" on the Prospecting tab of the Intel screen shows it. False without `base`: a base is there and the player knows nothing else about it. Left out and in `unknown`: the body is not surveyed. Only left out: an older mod wrote the file." },
+        "outpost": { "$ref": "#/definitions/OutpostPrice", "description": "What an outpost core sent here from Earth costs. Only for a free site. In a file without `free`, also for a site with a base that the player does not know of." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "OtherOrg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faction", "seen_in", "org"],
+      "properties": {
+        "faction": { "$ref": "#/definitions/Ref", "description": "Whose it is." },
+        "seen_in": { "type": "string", "enum": ["councilor_panel", "takeover_targets"], "description": "How the player knows. councilor_panel: the panel of the councilor who has it. takeover_targets: the list of targets for a mission that takes orgs, such as Hostile Takeover, which has the orgs without a councilor." },
+        "org": { "$ref": "#/definitions/Org" }
+      }
+    },
+    "Org": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "tier", "place", "councilor", "active", "cost", "monthly_income", "attributes", "priority_bonuses", "research_bonuses", "mining_bonus", "missions", "project", "requires_traits", "prohibits_traits", "requires_nation", "can_take", "unknown"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "tier": { "type": "integer" },
+        "place": { "type": "string", "enum": ["market", "pool", "councilor"], "description": "market: for sale to the player. pool: its faction's, with no councilor. councilor: a councilor of its faction has it. The faction is the player, except in `other_orgs` and for what another faction offers in a trade." },
+        "councilor": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Who has it. Null: nobody, or in `unknown`: the player cannot tell who." },
+        "active": { "type": ["boolean", "null"], "description": "False: the councilor who has it gets nothing from it now. Null: nobody has it." },
+        "cost": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "To give it to a councilor, by resource. Null: a councilor has it already, or it is another faction's." },
+        "monthly_income": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "By resource, plus Research, MissionControl and Projects (project slots, not per month). Only what is not 0, as in the maps below." },
+        "attributes": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Points added to the councilor, by CouncilorAttribute name." },
+        "priority_bonuses": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Fraction added to a national priority. Military covers all that build forces, and Boost the space program too." },
+        "research_bonuses": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Fraction added to research, by TechCategory name." },
+        "mining_bonus": { "type": ["number", "null"], "description": "Fraction added to space mining." },
+        "missions": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Missions it gives the councilor, display names." },
+        "project": { "type": ["string", "null"], "description": "Project it grants, display name." },
+        "requires_traits": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Traits the councilor must have, display names." },
+        "prohibits_traits": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Traits the councilor must not have, display names." },
+        "requires_nation": { "type": ["string", "null"], "description": "The player needs a control point or a councilor's home in this nation." },
+        "can_take": { "type": ["array", "null"], "items": { "$ref": "#/definitions/Ref" }, "description": "The player's councilors who could take it now, whatever it costs. Null: a councilor has it already, or it is another faction's." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Research": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["techs", "finished_techs", "my_projects", "available_projects", "completed_projects", "visible_projects"],
+      "properties": {
+        "techs": { "type": "array", "items": { "$ref": "#/definitions/Tech" }, "description": "The global research slots." },
+        "finished_techs": { "type": "array", "items": { "type": "string" }, "description": "Tech template dataNames." },
+        "my_projects": { "type": "array", "items": { "$ref": "#/definitions/Project" }, "description": "The projects in the player's open slots, and the started ones that are paused." },
+        "project_slots": { "type": "array", "items": { "$ref": "#/definitions/ProjectSlot" }, "description": "The player's three project slots, also closed and empty ones. Left out: could not be read." },
+        "available_projects": { "type": "array", "items": { "type": "string" }, "description": "Project template dataNames the player can select." },
+        "completed_projects": { "type": "array", "items": { "type": "string" }, "description": "The player's completed project template dataNames." },
+        "visible_projects": { "type": "array", "items": { "type": "string" }, "description": "dataName of every project the tech tree shows the player now, including locked ones." }
+      }
+    },
+    "Tech": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data_name", "name", "progress", "cost", "leader"],
+      "properties": {
+        "data_name": { "type": "string" },
+        "name": { "type": "string" },
+        "progress": { "type": "number", "description": "Research points accumulated." },
+        "cost": { "type": "number", "description": "Research points needed." },
+        "leader": { "anyOf": [{ "$ref": "#/definitions/Ref" }, { "type": "null" }], "description": "Leading faction. Null: no contribution yet." },
+        "contributions": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Research points that each faction has put in, by faction name, as whole numbers. Left out: could not be read." },
+        "my_weight": { "type": "number", "description": "Weight (0 to 3) that the player gives this slot when research is shared out. Left out: could not be read." },
+        "my_share": { "type": "number", "description": "Fraction (0 to 1) of the player's research that this weight gives the slot, to a whole percent. Left out: could not be read." }
+      }
+    },
+    "Project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data_name", "name", "progress", "cost"],
+      "properties": {
+        "data_name": { "type": "string" },
+        "name": { "type": "string" },
+        "progress": { "type": "number", "description": "Research points accumulated." },
+        "cost": { "type": "number", "description": "Research points needed." },
+        "my_weight": { "type": "number", "description": "Weight (0 to 3) that the player gives this slot when research is shared out. Left out: could not be read." },
+        "my_share": { "type": "number", "description": "Fraction (0 to 1) of the player's research that this weight gives the slot, to a whole percent. Left out: could not be read." },
+        "slot_number": { "type": "integer", "minimum": 1, "maximum": 3, "description": "The slot in `project_slots` that it is in. Left out: paused." },
+        "paused": { "type": "boolean", "description": "Started, but in no open slot. It gets no research and has no weight or share. It keeps its progress." },
+        "completed": { "type": "boolean", "description": "The game has finished it, and it stays in its slot until the player picks another. Left out: could not be read." }
+      }
+    },
+    "ProjectSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slot_number", "opened_by", "open"],
+      "properties": {
+        "slot_number": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "opened_by": { "type": "string", "enum": ["always", "org", "hab"], "description": "What the player needs for it: nothing, an org or a hab module that grants a project." },
+        "open": { "type": "boolean" },
+        "project": { "type": "string", "description": "dataName of the project in it. Left out: empty or closed." },
+        "needs_pick": { "type": "boolean", "description": "Open, and empty or with a finished project: the player can start one here without pausing another. Left out: closed." }
+      }
+    },
+    "Alien": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["threat_lights", "known_sites", "unknown"],
+      "properties": {
+        "threat_lights": { "type": ["integer", "null"], "minimum": 0, "maximum": 5, "description": "Lights lit on the threat panel, not the hate value. Null with `threat_lights` in `unknown`: the panel is not shown, so the threat is not known." },
+        "known_sites": { "type": "array", "items": { "$ref": "#/definitions/AlienSite" }, "description": "Alien activity on Earth that the player has detected." },
+        "unknown": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "AlienSite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["region", "kind"],
+      "properties": {
+        "region": { "type": "string", "description": "Region display name." },
+        "kind": { "type": "string", "description": "Display name of what was detected." }
+      }
+    },
+    "ToldEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "kind", "text"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "kind": { "type": "string", "description": "What happened, such as crackdown, control_point_lost, coup, councilor_killed, org_lost or hab_destroyed. Of the aliens: alien_abductions, xenoforming, and alien_activity for the rest." },
+        "text": { "type": "string", "description": "The line in the game's log or news. It names a faction only if the game told the player." },
+        "report": { "type": "string", "description": "The full message. Left out: the game no longer has it, or never showed it. It keeps few, and none after a save is loaded." }
+      }
+    },
+    "MissionReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "text"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "text": { "type": "string", "description": "The line in the log: councilor, outcome, mission and a place. The place is the target only where the line says 'targeting ...'; any other is where the councilor was." },
+        "outcome": { "type": "string", "description": "Game TIMissionOutcome name: CriticalFailure, Failure, Aborted, Success or CriticalSuccess. Left out: not the result of a mission." },
+        "report": { "type": "string", "description": "The full message, with target, chance, roll and effect. Left out: the game no longer has it, or never showed it. It keeps few, and none after a save is loaded." }
+      }
+    }
+  }
+}

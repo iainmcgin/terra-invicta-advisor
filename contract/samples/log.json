@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "mod_version": "0.1.0",
+  "session": "3f2a9c1e-7b4d-4e21-9a55-0c8d6f1b2e47",
+  "campaign_id": "00c0ffee00c0ffee",
+  "game_date": "2027-03-15",
+  "kept_from": "2027-02-15",
+  "errors": [],
+  "entries": [
+    {
+      "number": 7,
+      "date": "2027-03-15",
+      "kind": "trade",
+      "text": "Trade with Humanity First. You gave: 5 Influence. You got: Example Shipping (org), Example Project (project). Treaty: Truce. Better relations.",
+      "report": null,
+      "outcome": null,
+      "trade": {
+        "deal": {
+          "faction": {
+            "id": 4002,
+            "name": "Humanity First"
+          },
+          "give": [
+            {
+              "kind": "resource",
+              "name": "Influence",
+              "amount": 5.0,
+              "id": null
+            }
+          ],
+          "get": [
+            {
+              "kind": "org",
+              "name": "Example Shipping",
+              "amount": null,
+              "id": 9002
+            },
+            {
+              "kind": "project",
+              "name": "Example Project",
+              "amount": null,
+              "id": null
+            }
+          ],
+          "treaty": "Truce",
+          "exchange_intel": false,
+          "improves_relations": true
+        },
+        "completed": true
+      }
+    },
+    {
+      "number": 6,
+      "date": "2027-03-14",
+      "kind": "choice_result",
+      "text": "14 March 2027: The harbour of Port Example reopens.",
+      "report": "The harbour of Port Example reopens. Costs: 10 Operations. Effects: Cohesion in Exampleland rises by 0.2.",
+      "outcome": null
+    },
+    {
+      "number": 5,
+      "date": "2027-03-14",
+      "kind": "choice",
+      "text": "14 March 2027: Dock workers in Port Example are on strike.",
+      "report": "Dock workers in Port Example are on strike. How do we respond?",
+      "outcome": null
+    },
+    {
+      "number": 4,
+      "date": "2027-03-01",
+      "kind": "mission",
+      "text": "1 March 2027: Amara Okafor rolled a Critical Success for the Public Campaign mission in Seoul, South Korea.",
+      "report": "Public opinion of The Resistance in South Korea rises by 4%. Target South Korea. Success Chance 63%. Roll 12.",
+      "outcome": "CriticalSuccess"
+    },
+    {
+      "number": 3,
+      "date": "2027-02-27",
+      "kind": "crackdown",
+      "text": "27 February 2027: Our adversaries have conducted a crackdown on our Aristocracy control point in South Korea.",
+      "report": null,
+      "outcome": null
+    },
+    {
+      "number": 2,
+      "date": "2027-02-20",
+      "kind": "other",
+      "text": "20 February 2027: Exampleland has built a new army.",
+      "report": null,
+      "outcome": null
+    },
+    {
+      "number": 1,
+      "date": "2027-02-15",
+      "kind": "coup",
+      "text": "15 February 2027: Agents of Humanity First engineered a coup d'etat in Sudan.",
+      "report": null,
+      "outcome": null
+    }
+  ],
+  "payments": [
+    {
+      "date": "2027-03-15",
+      "reason": "trade",
+      "resource": "Influence",
+      "amount": -5.0
+    },
+    {
+      "date": "2027-03-14",
+      "reason": "event_choice",
+      "resource": "Operations",
+      "amount": -10.0
+    },
+    {
+      "date": "2027-03-02",
+      "reason": "mission",
+      "resource": "Influence",
+      "amount": -16.0
+    },
+    {
+      "date": "2027-02-20",
+      "reason": "org_sold",
+      "resource": "Money",
+      "amount": 120.0
+    }
+  ]
+}

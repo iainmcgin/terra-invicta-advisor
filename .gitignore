@@ -1,0 +1,12 @@
+build/
+target/
+bin/
+obj/
+__pycache__/
+
+# Working files. Folders with a dot are private unless they are named here.
+/.*/
+!/.cargo/
+!/.github/
+/docs/superpowers/
+CLAUDE.local.md

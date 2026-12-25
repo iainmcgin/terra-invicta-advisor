@@ -1,0 +1,8 @@
+{
+  "sdk": {
+    "version": "10.0.116",
+    "rollForward": "disable",
+    "allowPrerelease": false,
+    "errorMessage": "The SDK version decides the bytes of the mod DLL. Install this one, or change global.json and run `just check-refs`."
+  }
+}

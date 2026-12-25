@@ -1,0 +1,2 @@
+# The texts are built into the server and compared in tests, so they are the same on every system.
+* text=auto eol=lf

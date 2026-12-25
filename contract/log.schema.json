@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Log",
+  "description": "log.dat: every line of the game's mission log, summary panel and news feed that the mod has seen in this session and that is for the player. Written only when something in it has changed, so an old file is not a sign of a problem: compare `session` with the snapshot. Mods before 0.1.0 do not write it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "mod_version", "session", "game_date", "kept_from", "errors", "entries"],
+  "properties": {
+    "format_version": { "type": "integer", "const": 1 },
+    "mod_version": { "type": "string" },
+    "session": { "type": "string", "description": "Matches `session` in the snapshot of the same campaign load. With a new session the entries start again from what the game still has." },
+    "campaign_id": { "type": "string", "description": "As in the snapshot. Left out when the save has nothing to make it from." },
+    "game_date": { "type": "string", "format": "date", "description": "In-game date of the last change of this file, YYYY-MM-DD." },
+    "kept_from": { "type": ["string", "null"], "format": "date", "description": "Date of the oldest entry. Not a promise that everything since then is here: the game keeps some kinds of message longer than others. Null: no entries." },
+    "errors": { "type": "array", "items": { "type": "string" }, "description": "Reads that failed. Never names or counts a hidden thing." },
+    "entries": { "type": "array", "items": { "$ref": "#/definitions/LogEntry" }, "description": "Newest first, at most 1000." },
+    "payments": { "type": "array", "items": { "$ref": "#/definitions/Payment" }, "description": "What the player's faction paid and got, from the game's own ledger, newest first, at most 300. The game keeps about a year of it, in the save, and rows that are older go only when the next one of the same kind comes, so this goes back further than the entries. Without the daily income. Left out: could not be read, or an older mod." }
+  },
+  "definitions": {
+    "Ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "description": "Game state ID, or negative: a temporary number for a councilor the player cannot identify, different in each file and each write." },
+        "name": { "type": "string", "description": "Name as the player's screens show it; may be \"Unknown\", for a target with its place in brackets." }
+      }
+    },
+    "LogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "date", "kind", "text", "report", "outcome"],
+      "properties": {
+        "number": { "type": "integer", "description": "Stays with the entry for the whole session, and later finds have higher numbers. An older message can be found later, so the order of time is the order of the list. Two entries can be equal in all but this: the same thing then happened twice." },
+        "date": { "type": "string", "format": "date" },
+        "kind": { "type": "string", "description": "mission: the result of a mission of the player. choice: an event asked the player to choose; `report` has the question. trade: a trade in the window of a Contact mission; the game sends no message for it, so the mod wrote `text`, and `trade` has the details. choice_result: what came of such a choice, the player's or one that the game told the player of. Otherwise as `events[].kind` in the snapshot, or other." },
+        "text": { "type": "string", "description": "The line in the game's log or news, which begins with the date (not for the kind trade). The same text as in `mission_log` and `events` of the snapshot." },
+        "report": { "type": ["string", "null"], "description": "The full message, on one line. Null: the mod has not seen it, or the game never showed it. It never comes later than its entry." },
+        "outcome": { "type": ["string", "null"], "description": "Game TIMissionOutcome name, as in `mission_log`. Null: `kind` is not mission, or the game gave none." },
+        "trade": { "$ref": "#/definitions/MadeTrade", "description": "For the kind trade only; left out otherwise." }
+      }
+    },
+    "MadeTrade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deal", "completed"],
+      "properties": {
+        "deal": { "$ref": "#/definitions/Deal" },
+        "completed": { "type": ["boolean", "null"], "description": "True: the trade was made. Null: this was on the table when the window closed, and the mod could not tell whether it was made. A trade that was cancelled has no entry." }
+      }
+    },
+    "Deal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faction", "give", "get", "treaty", "exchange_intel", "improves_relations"],
+      "properties": {
+        "faction": { "$ref": "#/definitions/Ref", "description": "Whom the player trades with." },
+        "give": { "type": "array", "items": { "$ref": "#/definitions/DealItem" }, "description": "The player's side of the table." },
+        "get": { "type": "array", "items": { "$ref": "#/definitions/DealItem" }, "description": "The other faction's side." },
+        "treaty": { "type": ["string", "null"], "description": "Truce, NAP (non-aggression pact) or Intel (both share intel). Null: none on the table." },
+        "exchange_intel": { "type": "boolean", "description": "Each tells the other once what it knows. Not the treaty Intel." },
+        "improves_relations": { "type": "boolean", "description": "The window lists better relations as a part of the deal." }
+      }
+    },
+    "DealItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "amount", "id"],
+      "properties": {
+        "kind": { "type": "string", "description": "resource, org, hab or project." },
+        "name": { "type": "string", "description": "For a resource its FactionResource name, such as Influence. Otherwise as the window shows it." },
+        "amount": { "type": ["number", "null"], "description": "Of a resource. Null for the other kinds." },
+        "id": { "type": ["integer", "null"], "description": "Game state ID of an org or hab. Null for the other kinds." }
+      }
+    },
+    "Payment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "reason", "resource", "amount"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "reason": { "type": "string", "description": "trade, mission, event_choice, councilor_hired, councilor_augmented, org_bought, org_sold, org_moved, direct_investment, space_resources_sold, operation (such as a launch), operation_cancelled, ship, ship_cancelled, hab_module, hab_decommissioned, scuttled, salvage, combat, relations (of nations), project_done, objective_done, milestone, spoils, mission_reward, effect, or other. The price of a mission that was cancelled comes back as other." },
+        "resource": { "type": "string", "description": "FactionResource name, such as Influence." },
+        "amount": { "type": "number", "description": "Negative: paid. Positive: got. One act with several resources has one payment for each." }
+      }
+    }
+  }
+}

@@ -1,0 +1,131 @@
+[
+  {
+    "dataName": "FxFx_Left",
+    "friendlyName": "The Resistance",
+    "ideologyName": "fx_left",
+    "AIValues": [
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1.5,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      }
+    ]
+  },
+  {
+    "dataName": "FxFx_Far",
+    "friendlyName": "Humanity First",
+    "ideologyName": "fx_far",
+    "AIValues": [
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1,
+        "gatherInfluence": 1,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1.5,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      }
+    ]
+  },
+  {
+    "dataName": "FxFx_Right",
+    "friendlyName": "The Initiative",
+    "ideologyName": "fx_right",
+    "AIValues": [
+      {
+        "gatherMoney": 1.2,
+        "gatherInfluence": 1.5,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1.2,
+        "gatherInfluence": 1.5,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1.5,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      },
+      {
+        "gatherMoney": 1.2,
+        "gatherInfluence": 1.5,
+        "gatherOps": 1,
+        "gatherScience": 1,
+        "wantSpaceFacilities": 1,
+        "wantSpaceWarCapability": 1.5,
+        "protectCouncilors": 1,
+        "protectHumanLife": 1,
+        "wantPopularity": 1,
+        "wantEarthWarCapability": 1
+      }
+    ]
+  }
+]

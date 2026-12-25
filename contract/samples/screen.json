@@ -1,0 +1,205 @@
+{
+  "format_version": 1,
+  "session": "3f2a9c1e-7b4d-4e21-9a55-0c8d6f1b2e47",
+  "game_date": "2027-03-15",
+  "paused": true,
+  "speed": null,
+  "waiting_for_answer": true,
+  "screen": "map",
+  "tab": "nation_priorities",
+  "own_panel": {
+    "kind": "councilor",
+    "id": 6001,
+    "name": "Amara Okafor",
+    "data_name": null,
+    "nation": null
+  },
+  "detail_panel": {
+    "kind": "region",
+    "id": 5103,
+    "name": "Pyongyang (North Korea)",
+    "data_name": null,
+    "nation": {
+      "id": 5003,
+      "name": "North Korea"
+    }
+  },
+  "chosen": [],
+  "dialogs": [
+    {
+      "kind": "message",
+      "title": "Strike in Port Example"
+    }
+  ],
+  "choice": {
+    "text": "Dock workers in Port Example are on strike. How do we respond?",
+    "options": [
+      {
+        "label": "Pay the workers.",
+        "detail": "Costs: 10 Operations. Effects: Cohesion in Exampleland rises by 0.2.",
+        "available": true
+      },
+      {
+        "label": "Send a mediator.",
+        "detail": "Requires more Influence than we have.",
+        "available": false
+      },
+      {
+        "label": "Do nothing.",
+        "detail": null,
+        "available": true
+      }
+    ]
+  },
+  "trade": {
+    "deal": {
+      "faction": {
+        "id": 4002,
+        "name": "Humanity First"
+      },
+      "give": [
+        {
+          "kind": "resource",
+          "name": "Influence",
+          "amount": 5.0,
+          "id": null
+        }
+      ],
+      "get": [
+        {
+          "kind": "org",
+          "name": "Example Shipping",
+          "amount": null,
+          "id": 9002
+        },
+        {
+          "kind": "project",
+          "name": "Example Project",
+          "amount": null,
+          "id": null
+        }
+      ],
+      "treaty": "Truce",
+      "exchange_intel": false,
+      "improves_relations": true
+    },
+    "answer": "That is a fair offer.",
+    "can_accept": true,
+    "attitude": "They tolerate us.",
+    "offers": {
+      "mine": {
+        "resources": null,
+        "limits": {
+          "Influence": 31.0
+        },
+        "orgs": [],
+        "habs": [],
+        "projects": [],
+        "unknown": [
+          "resources"
+        ]
+      },
+      "theirs": {
+        "resources": {
+          "Money": 214.0,
+          "Influence": 31.0
+        },
+        "limits": {},
+        "orgs": [
+          {
+            "can_add": true,
+            "org": {
+              "id": 9002,
+              "name": "Example Shipping",
+              "tier": 1,
+              "place": "pool",
+              "councilor": null,
+              "active": null,
+              "cost": null,
+              "monthly_income": {
+                "Influence": 2.0
+              },
+              "attributes": {
+                "Administration": 3.0
+              },
+              "priority_bonuses": {},
+              "research_bonuses": {},
+              "mining_bonus": 0.0,
+              "missions": [],
+              "project": null,
+              "requires_traits": [],
+              "prohibits_traits": [],
+              "requires_nation": null,
+              "can_take": null,
+              "unknown": []
+            }
+          }
+        ],
+        "habs": [
+          {
+            "name": "Example Base",
+            "id": 7011,
+            "data_name": null,
+            "can_add": true
+          }
+        ],
+        "projects": [
+          {
+            "name": "Example Project",
+            "id": null,
+            "data_name": "Project_Example",
+            "can_add": true
+          }
+        ],
+        "unknown": []
+      },
+      "treaties": [
+        {
+          "name": "Truce",
+          "id": null,
+          "data_name": null,
+          "can_add": true
+        }
+      ]
+    },
+    "their_offer": false
+  },
+  "mission_phase": "assigning",
+  "mission_being_assigned": {
+    "councilor": {
+      "id": 6001,
+      "name": "Amara Okafor"
+    },
+    "mission": "GainInfluence",
+    "mission_name": "Control Nation",
+    "target": {
+      "kind": "nation",
+      "id": 5003,
+      "name": "North Korea",
+      "data_name": null,
+      "nation": null
+    },
+    "resource": "Influence",
+    "spend": 8.0
+  },
+  "assigned_missions": [
+    {
+      "councilor": {
+        "id": 6003,
+        "name": "Jonas Weber"
+      },
+      "mission": "Rest",
+      "mission_name": "Rest",
+      "target": null,
+      "resource": null,
+      "spend": null
+    }
+  ],
+  "without_mission": [
+    {
+      "id": 6001,
+      "name": "Amara Okafor"
+    }
+  ],
+  "errors": []
+}

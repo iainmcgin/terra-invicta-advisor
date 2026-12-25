@@ -1,0 +1,581 @@
+# Every member of the game that the mod may use, and why it is safe to call. AssemblyRulesTests
+# compares this file with the built DLL.
+#
+#   Type.Member  # reason                  a field, or a method that has no overloads
+#   Type.Member(Parameters)  # reason      one overload
+#   Type  # reason                         a type of which no member is used, or that the mod casts to
+#
+# A getter and its setter are different members: get_X and set_X. Before adding a line, run
+# tools/writes.py on the member, and check its overrides, its changes to collections and random
+# draws by hand. A write must be a cache or be accepted in docs/visibility.md.
+#
+# "Fills caches only" names the fields: values worked out from other data and kept for the next
+# call. "GameStateManager lookups" are its static references to singletons and lists of objects.
+#
+CampaignMilestone  # type only: element of the list of milestones
+Context  # type only: enum constants
+ControlPointType  # type only: enum constants
+FactionIdeology  # type only: enum constants
+FoundHabOperation  # type only: reached with a cast from IOperation
+FoundHabOperation.CoreModule  # reads only: writes.py finds no write
+FoundHabOperation.GetRequiredConstructionTechEffectContext  # reads only: abstract, and each override returns a constant
+FoundOutpostOperation  # type only: key of operationsLookup
+FoundPlatformOperation  # type only: key of operationsLookup
+GameControl.get_activePlayer  # reads only: writes.py finds no write
+GameControl.get_canvasStack  # reads only: writes.py finds no write
+GameControl.get_control  # reads only: writes.py finds no write
+GameControl.loadcycle100  # reads a field
+HabType  # type only: enum constants
+IMissionTarget  # type only: what TIMissionTemplate.target is, asked for its type
+IOperation  # type only: value of operationsLookup
+LaunchProbeOperation  # type only: reached with a cast from IOperation
+LaunchProbeOperation.EarthCost  # docs/visibility.md, "Reads that write": fills caches only, among them positions of bodies for the current time; otherwise writes to new objects that it makes; no random draw, no income read, no event
+ModelShark.ParameterizedTextField.name  # reads a field
+ModelShark.ParameterizedTextField.value  # reads a field
+ModelShark.TooltipTrigger.parameterizedTextFields  # reads a field; the list is looked through and never changed
+NotificationQueueItem  # PrivateState casts the open message to it, to read its headline
+NotificationQueueItem.dateTime  # reads a field
+NotificationQueueItem.get_alertFactions  # returns a new list; fills caches only: GameStateManager.factions, GameStateManager.notificationQueue; no random draw
+NotificationQueueItem.itemDetail  # reads a field
+NotificationQueueItem.itemHeadline  # reads a field
+NotificationQueueItem.itemSummary  # reads a field
+NotificationQueueItem.narrativeEventAlert  # reads a field
+NotificationQueueItem.templateName  # reads a field
+NotificationSummaryItem.dateTime  # reads a field
+NotificationSummaryItem.itemSummary  # reads a field
+NotificationSummaryItem.newsFeedFactions  # reads a field
+NotificationSummaryItem.outcome  # reads a field
+NotificationSummaryItem.summaryLogFactions  # reads a field
+NotificationSummaryItem.templateName  # reads a field
+ObjectiveStatus  # type only: enum constants
+ObjectiveType  # type only: enum constants
+OperationsManager.operationsLookup  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.CouncilGridController.calendarTabController  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.candidateDetailCanvas  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.councilGridTabController  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.councilTabsManager  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.councilorSingleCanvas  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.currentCouncilor  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.infoEquipInfoPanel  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.infoMyOrgInfoPanel  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.ledgerTabController  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.orgManagementTabController  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.recruitTabController  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.selectedCandidate  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.selectedOrgBottom  # reads a field
+PavonisInteractive.TerraInvicta.CouncilGridController.selectedOrgTop  # reads a field
+PavonisInteractive.TerraInvicta.CouncilorAttribute  # type only: enum constants
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.CouncilorCanAfford  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.get_XPCost  # reads only: returns a field
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.get_resourceCost  # reads only: returns a field
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.get_stat  # reads only: returns a field
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.get_traitToGain  # reads only: returns a field
+PavonisInteractive.TerraInvicta.CouncilorAugmentationOption.get_traitToLose  # reads only: returns a field
+PavonisInteractive.TerraInvicta.CouncilorMissionCanvasController  # type only: the panel is cast to it, and PrivateState reads two of its fields
+PavonisInteractive.TerraInvicta.CouncilorStatus  # type only: enum constants
+PavonisInteractive.TerraInvicta.CouncilorView.GetAttribute  # docs/visibility.md, "Reads that write": can be the first to store a final attribute, which gives the same value whoever asks first; otherwise fills caches only: StatModifier._modifierValue, TICouncilorState._typeTemplate, TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups; no random draw, because none of the 8 kinds of condition in TITraitTemplate.json reaches one
+PavonisInteractive.TerraInvicta.CouncilorView.GetMissionsList  # returns a new list; fills caches only: TICouncilorState._typeTemplate, TICouncilorTypeTemplate._missions, TIGameState.template, TIMissionState._missionTemplate, TITraitTemplate._missionsGranted, TITraitTemplate._restrictedMissions, TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.get_HasMission  # fills caches only: TemplateManager._global, GameStateManager.missionPhase
+PavonisInteractive.TerraInvicta.CouncilorView.get_councilorJobStringCurrent  # fills caches only: TICouncilorState._typeTemplate, TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.CouncilorView.get_currentMissionDisplayName  # fills caches only: TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.CouncilorView.get_currentMissionTarget  # fills caches only: TemplateManager._global, GameStateManager.missionPhase
+PavonisInteractive.TerraInvicta.CouncilorView.get_currentMissionTargetDisplayName  # docs/visibility.md, "Reads that write": not for a fleet without a name; otherwise fills caches only: TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.CouncilorView.get_displayNameCurrent  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.get_factionCurrent  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.get_location  # fills caches only: TemplateManager._global, GameStateManager.missionPhase
+PavonisInteractive.TerraInvicta.CouncilorView.get_orgs  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.get_traits  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.get_turned  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.CouncilorView.locationString  # docs/visibility.md, "Reads that write": not for a fleet without a name, nor for a ship in one when the text is the longer one; otherwise fills caches only: TIGameState.template, TIMissionState._missionTemplate, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.DiplomacyBankListItem.button  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyBankListItem.dealTableLink  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyBankListItem.isValid  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyBankListItem.itemType  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyBankListItem.quantityText  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiBankExchangeIntelItem  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiBankItemsContent  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiBankTreatyItem  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiFactionAttitudeText  # reads a field; the text is set by the game
+PavonisInteractive.TerraInvicta.DiplomacyController.aiFeedbackDialogText  # reads a field; the text is set by the game
+PavonisInteractive.TerraInvicta.DiplomacyController.aiTableExchangeIntelItem  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiTableHateReductionItem  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiTableItemsContent  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.aiTableTreatyItem  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.executeTradeButton  # reads a field; only whether it can be pressed, never pressed
+PavonisInteractive.TerraInvicta.DiplomacyController.playerBankItemsContent  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.playerTableItemsContent  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.touchedAIOffer  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.tradeBodyObject  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyController.tradingFaction  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.factionResource  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.habReference  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.itemType  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.orgReference  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.projectReference  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.quantityOwnedText  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.quantitySendInput  # reads a field
+PavonisInteractive.TerraInvicta.DiplomacyTableListItem.treaty  # reads a field
+PavonisInteractive.TerraInvicta.Enums.PriorityTypes  # reads a field
+PavonisInteractive.TerraInvicta.FactionResource  # type only: enum constants
+PavonisInteractive.TerraInvicta.FactionView.GetObjectives  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.FactionView.get_completedProjectsDistinct  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.FactionView.get_currentProjectProgress  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.FleetsScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.FleetsScreenController.classListTab  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.constructionManagerSelectedDesign  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.constructionTab  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.fleetsListTab  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.selectedShip  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.shipDesignerTab  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.shipDetailTab  # reads a field
+PavonisInteractive.TerraInvicta.FleetsScreenController.tabbedPaneManager  # reads a field
+PavonisInteractive.TerraInvicta.GameStateID..ctor  # makes a new value; no write to game state
+PavonisInteractive.TerraInvicta.GameStateID.op_Explicit  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.GameStateManager.ActiveHumanIdeologies  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.GameStateManager.AlienFaction  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.GameStateManager.AllAlienEntities  # fills caches only: GameStateManager.regionAlienEntities
+PavonisInteractive.TerraInvicta.GameStateManager.AllFactions  # fills caches only: GameStateManager.factions
+PavonisInteractive.TerraInvicta.GameStateManager.AllNations  # fills caches only: GameStateManager.nations
+PavonisInteractive.TerraInvicta.GameStateManager.AllSpaceBodies  # fills caches only: GameStateManager.spaceBodies
+PavonisInteractive.TerraInvicta.GameStateManager.FindGameState(GameStateID, Boolean)  # reads only: writes.py finds no write; gives null for an ID that is not there
+PavonisInteractive.TerraInvicta.GameStateManager.GlobalResearch  # fills caches only: GameStateManager.globalResearch
+PavonisInteractive.TerraInvicta.GameStateManager.GlobalValues  # fills caches only: GameStateManager.globalValues
+PavonisInteractive.TerraInvicta.GameStateManager.MissionPhase  # fills caches only: GameStateManager.missionPhase
+PavonisInteractive.TerraInvicta.GameStateManager.NotificationQueue  # fills one cache: GameStateManager.notificationQueue
+PavonisInteractive.TerraInvicta.GameStateManager.Time  # fills caches only: GameStateManager.time, the one time state, which does not depend on what changes in a campaign
+PavonisInteractive.TerraInvicta.GeneralControlsController.get_UIOtherSelectedState  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.GeneralControlsController.get_UISelectedAssetState  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.GeneralControlsController.get_UITargetingMode  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.GoalType  # type only: enum constants
+PavonisInteractive.TerraInvicta.HabGridCell.get_habModule  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.HabGridCell.isEmpty  # reads a field
+PavonisInteractive.TerraInvicta.HabitatsScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.HabitatsScreenController.IsManaging  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.HabitatsScreenController.get_selectedModule  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.HabitatsScreenController.habToDisplay  # reads a field
+PavonisInteractive.TerraInvicta.HabitatsScreenController.prospectiveModule  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.IntelScreenController.alienTab  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.factionTab  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.globalTab  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.habSiteTab  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.spaceBodyTab  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.tabManager  # reads a field
+PavonisInteractive.TerraInvicta.IntelScreenController.transferTab  # reads a field
+PavonisInteractive.TerraInvicta.Loc.T(String)  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Loc.T(String, Object[])  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.NationInfoController  # type only: the panel is cast to it
+PavonisInteractive.TerraInvicta.NationInfoController.armiesTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.councilorsTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.nationPanelCanvas  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.nationTabManager  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.policiesTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.prioritiesTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.regionsTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationInfoController.relationsTabController  # reads a field
+PavonisInteractive.TerraInvicta.NationsScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.NotificationScreenController.aiOffer  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.callAllyResponseObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.diploMission  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.diplomacyController  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.factionDiplomacyGreetingUIObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.factionDiplomacyTradeUIObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.get_singleton  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.NotificationScreenController.masterPolicyPanelObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.missionTargetingUIObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.narrativeEventButtonsPanel  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.optionButtonDetail  # reads a field; its text only, never the methods that make it
+PavonisInteractive.TerraInvicta.NotificationScreenController.optionButtonText  # reads a field; its text only
+PavonisInteractive.TerraInvicta.NotificationScreenController.optionButtons  # reads a field; the mod never presses one
+PavonisInteractive.TerraInvicta.NotificationScreenController.removeArmiesPromptObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.responsePanelObject  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.singleAlertBox  # reads a field
+PavonisInteractive.TerraInvicta.NotificationScreenController.summaryLogReportObject  # reads a field
+PavonisInteractive.TerraInvicta.ObjectivesScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.OrgItemView.GetOrg  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.ResearchScreenController  # type only: the open screen is cast to it
+PavonisInteractive.TerraInvicta.ResearchScreenController.researchTab  # reads a field
+PavonisInteractive.TerraInvicta.ResearchScreenController.selectProjectOverlay  # reads a field
+PavonisInteractive.TerraInvicta.ResearchScreenController.selectTechOverlay  # reads a field
+PavonisInteractive.TerraInvicta.ResearchScreenController.selectedTechPanelObject  # reads a field
+PavonisInteractive.TerraInvicta.ResearchScreenController.tabbedPaneManager  # reads a field
+PavonisInteractive.TerraInvicta.ResearchScreenController.techTreeTab  # reads a field
+PavonisInteractive.TerraInvicta.ResourceValue  # type only: a list of it is passed as null
+PavonisInteractive.TerraInvicta.Systems.GameTime.GameTimeManager.get_CurrentSpeedSetting  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Systems.GameTime.GameTimeManager.get_Paused  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Systems.GameTime.GameTimeManager.get_Singleton  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Systems.GameTime.GameTimeManager.get_isBlockedByPrompt  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Systems.GameTime.SpeedSetting.description  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.Codex  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.CouncilorMissionController  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.NationInfo  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.OptionsScreen  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.PrecombatControllerCanvas  # reads a field
+PavonisInteractive.TerraInvicta.Systems.UI.CanvasManager.get_ActiveInfoScreen  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Systems.UI.ICanvas.Visible  # reads only: every version returns whether a canvas is enabled
+PavonisInteractive.TerraInvicta.Systems.UI.IInfoScreen  # type only: the open screen, cast to the screen that it is
+PavonisInteractive.TerraInvicta.TIArmyState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIControlPoint  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIControlPoint.GetControlPointPriority(PriorityType, Boolean)  # reads a stored number when called with false, which skips ValidPriority; fills caches only: as ValidPriority
+PavonisInteractive.TerraInvicta.TIControlPoint.get_benefitsDisabled  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_controlPointType  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_crackdownExpiration  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_defendExpiration  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_defended  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_executive  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIControlPoint.get_faction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState  # tested for: a councilor is named through CouncilorView
+PavonisInteractive.TerraInvicta.TICouncilorState.CurrentMaxSliderSteps  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TICouncilorState.GetCandidateAugmentations  # docs/visibility.md, "Reads that write": can be the first to store a final attribute and its maximum, which are the same whoever asks first; otherwise fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups; returns a new list of new objects; no random draw
+PavonisInteractive.TerraInvicta.TICouncilorState.GetPossibleMissionList  # returns a new list; fills caches only: TICouncilorState._typeTemplate, TICouncilorTypeTemplate._missions, TIGameState.template, TIMissionState._missionTemplate, TITraitTemplate._missionsGranted, TITraitTemplate._restrictedMissions
+PavonisInteractive.TerraInvicta.TICouncilorState.MaxSliderSteps  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TICouncilorState.SufficientCapacityForOrg  # docs/visibility.md, "Reads that write": can be the first to store a final attribute and its maximum, which are the same whoever asks first; otherwise fills caches only, as CouncilorView.GetAttribute; no random draw, for the reason given there
+PavonisInteractive.TerraInvicta.TICouncilorState.ValidDestination  # fills caches only: TIGameState.template, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, TISpaceShipTemplate._hullTemplate, TemplateManager._global, GameStateManager lookups. It logs an error for a place that is no region, hab or ship: it is asked for regions only
+PavonisInteractive.TerraInvicta.TICouncilorState.XP  # reads a field
+PavonisInteractive.TerraInvicta.TICouncilorState.detainingFaction  # reads a field
+PavonisInteractive.TerraInvicta.TICouncilorState.get_OnEarth  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState.get_active  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState.get_activeMission  # reads only: returns a field
+PavonisInteractive.TerraInvicta.TICouncilorState.get_detained  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState.get_faction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState.get_transparentLoyalty  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TICouncilorState.orgs  # reads a field; the list is the game's own and only read
+PavonisInteractive.TerraInvicta.TICouncilorState.status  # reads a field
+PavonisInteractive.TerraInvicta.TIDirtyResourcesTracker  # type only: PrivateState casts to it, to ask IsResourceIncomeDirty
+PavonisInteractive.TerraInvicta.TIDirtyResourcesTracker.IsResourceIncomeDirty  # reads only: looks up a flag, and does not clear it
+PavonisInteractive.TerraInvicta.TIEffectsState.CheckForAnyEffectInContext  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIEffectsState.SumEffectsModifiers  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIFactionGoalState  # type only: only compared with null
+PavonisInteractive.TerraInvicta.TIFactionState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIFactionState+GoalFilter  # type only: enum constants
+PavonisInteractive.TerraInvicta.TIFactionState+Transaction.Amount  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState+Transaction.Date  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState+Transaction.Resource  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.CanProspectWithProbe  # docs/visibility.md, "Reads that write": can be the first to store that the player can explore a body; otherwise fills caches only: GameStateManager lookups, TIGameState.template, templates' names and links, TIRegionState._mapRegionTemplate and _spaceBody. The branch that makes an operation and costs is not reached with `false`
+PavonisInteractive.TerraInvicta.TIFactionState.EligibleforColonization  # called by OpVisibleToActor, which is accepted in docs/visibility.md, "Reads that write": can be the first to store that the player can explore a body, as CanProspectWithProbe; otherwise fills caches only
+PavonisInteractive.TerraInvicta.TIFactionState.FindGoals(GoalType, TIGameState, TIGameState, TIFactionState+GoalFilter, Boolean)  # called for WarOnFaction goals only; their check asks for truce goals too (HasTruce), and neither check draws; fills caches only: TIFactionGoalState._objective, TIGameState.template, TIMissionState._missionTemplate, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIFactionState.FleetSurveyingPlanet  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.FractionWeightInSlot(Int32, Boolean, Boolean)  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetBaselineControlPointMaintenanceCost  # docs/visibility.md, "Reads that write": fills caches only: GameStateManager lookups, TIGameState.template, TIBilateralTemplate lookups, TemplateManager._global, cachedGlobalGDP_CampaignStart, fixedPCGDPToRaiseBaseCPMaintenanceCostBy1; reads no income, raises no event, no random draw
+PavonisInteractive.TerraInvicta.TIFactionState.GetControlPointMaintenanceFreebieCap  # docs/visibility.md, "Reads that write": can be the first to store a final attribute, which gives the same value whoever asks first; otherwise fills caches only: StatModifier._modifierValue, TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups; reads no income, raises no event, no random draw
+PavonisInteractive.TerraInvicta.TIFactionState.GetCurrentResourceAmount  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetEstimatedAlienHate  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetHighestIntel  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetIntel  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetMaxMissionControl  # docs/visibility.md, "Reads that write": works the capacity out and stores nothing; for this resource it asks for no attribute, income or condition; fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups. The global GDP, global research and stat modifier caches that writes.py also lists belong to other resources
+PavonisInteractive.TerraInvicta.TIFactionState.GetMileStoneFromObjective  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetMissionControlFromRefits  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetMissionControlRequirementFromHabs  # fills caches only: TIHabModuleTemplate._specialRules, TemplateManager._global, GameStateManager.effects
+PavonisInteractive.TerraInvicta.TIFactionState.GetMissionControlRequirementFromShips  # fills caches only: ModuleDataEntry.cachedModuleTemplate, TIGameState.template, TIOfficerState._template, TIOfficerTemplate._cachedEffectsByLevel, GameStateManager.effects
+PavonisInteractive.TerraInvicta.TIFactionState.GetMonthlyIncome  # docs/visibility.md, "Reads that write": with true, true it returns the cached income and writes nothing; Income_is_read_from_the_cache checks the arguments
+PavonisInteractive.TerraInvicta.TIFactionState.GetObjectivesByTypeAndStatus  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetProjectProgressInSlot  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetResearchPriority  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetViewofCouncilor  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.GetViewofFaction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.HabProjectAllowed  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnCouncilorBasicData  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnCouncilorDetails  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnCouncilorLocation  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnCouncilorMission  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnCouncilorSecrets  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasIntelOnSpaceAssetLocation  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasMemoryOnCouncilorBasicData  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.HasNAP(TIFactionState, Boolean)  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.HasTruce(TIFactionState, Boolean)  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.NewProjectRequired  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.OrgProjectAllowed  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.ProjectAllowedInSlot  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.Prospected  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.ProspectorArrival  # fills caches only: TITimeEvent._eventDataTemplate
+PavonisInteractive.TerraInvicta.TIFactionState.ProspectorEnRoute  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.Transactions  # reads a field; the lists are looked through and never changed
+PavonisInteractive.TerraInvicta.TIFactionState.availableOrgs  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.availableProjects  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.completedProjects  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.councilors  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.currentProjectProgress  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.defeated  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.get_IsAlienFaction  # fills caches only: TIGameState.template, TIMissionState._missionTemplate
+PavonisInteractive.TerraInvicta.TIFactionState.get_IsAlienProxy  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIFactionState.get_KnownFleets  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.get_KnownHabs  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFactionState.get_completedProjectsDistinct  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.get_displayNameCapitalized  # fills caches only: TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIFactionState.get_isActivePlayer  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.get_milestones  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFactionState.get_missionControlUsage  # docs/visibility.md, "Reads that write": the property only returns the stored total
+PavonisInteractive.TerraInvicta.TIFactionState.intelSharingFactions  # reads a field; only of the player
+PavonisInteractive.TerraInvicta.TIFactionState.permanentAlly  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIFactionState.planningMissions  # reads a field
+PavonisInteractive.TerraInvicta.TIFactionState.unassignedOrgs  # reads a field
+PavonisInteractive.TerraInvicta.TIFederationState.get_hegemonicFederation  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TIFederationState.get_leadNation  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIFederationState.get_members  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState  # PrivateState casts the chosen target to it, to read its ID
+PavonisInteractive.TerraInvicta.TIGameState.GetDisplayName  # docs/visibility.md, "Reads that write": for a fleet, only after PrivateState.HasFleetName; otherwise fills caches only: TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager.globalValues
+PavonisInteractive.TerraInvicta.TIGameState.Valid  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.displayName  # reads a field
+PavonisInteractive.TerraInvicta.TIGameState.get_ID  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_deleted  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_isHabState  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_isRegionAlienEntity  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_isRegionSpaceFacility  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_isRegionState  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.get_ref_faction  # reads only: writes.py finds no write; asked of an org, whose override returns its field
+PavonisInteractive.TerraInvicta.TIGameState.get_ref_nation  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.op_Equality  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.op_Inequality  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGameState.templateName  # reads a field
+PavonisInteractive.TerraInvicta.TIGlobalResearchState.FinishedTechs  # fills caches only: GameStateManager.globalResearch
+PavonisInteractive.TerraInvicta.TIGlobalResearchState.GetAllProjects  # fills caches only: GameStateManager.globalResearch
+PavonisInteractive.TerraInvicta.TIGlobalResearchState.GetTechProgress  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGlobalResearchState.Leader  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIGlobalValuesState.get_realWorldCampaignStart  # reads only: returns a field
+PavonisInteractive.TerraInvicta.TIGlobalValuesState.isSpaceCombatEnabled  # reads a field
+PavonisInteractive.TerraInvicta.TIHabModuleState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIHabModuleState.IsAlien  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TIHabModuleState.get_completionDate  # reads only: returns a field
+PavonisInteractive.TerraInvicta.TIHabModuleState.get_decommissioning  # reads only: returns a field
+PavonisInteractive.TerraInvicta.TIHabModuleState.get_hab  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabModuleState.get_moduleTemplate  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabModuleState.get_underConstruction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabSiteState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIHabSiteState.GetHabSiteMaxProductivity_month  # fills caches only: GameStateManager.globalValues, TIGameState.template, TemplateManager._global
+PavonisInteractive.TerraInvicta.TIHabSiteState.GetHabSiteMinProductivity_month  # fills caches only: GameStateManager.globalValues, TIGameState.template, TemplateManager._global
+PavonisInteractive.TerraInvicta.TIHabSiteState.GetMonthlyProduction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabSiteState.get_hasPlannedOrOperatingBase  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabSiteState.get_irradiated  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TIHabSiteState.hab  # reads a field
+PavonisInteractive.TerraInvicta.TIHabState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIHabState.AllModules  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabState.get_LocationName  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIHabState.get_coreFaction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabState.get_habType  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIHabState.get_tier  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TILagrangePointState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIMissionPhaseState.InMissionPhase  # fills caches only: GameStateManager.missionPhase
+PavonisInteractive.TerraInvicta.TIMissionPhaseState.factionsSignallingComplete  # reads a field; only asked whether it holds the player
+PavonisInteractive.TerraInvicta.TIMissionState  # type only: the mod casts to it and asks for its ID
+PavonisInteractive.TerraInvicta.TIMissionState.get_missionTemplate  # fills caches only: TIGameState.template, TIMissionState._missionTemplate
+PavonisInteractive.TerraInvicta.TIMissionState.resources  # reads a field
+PavonisInteractive.TerraInvicta.TIMissionState.target  # reads a field
+PavonisInteractive.TerraInvicta.TINationState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TINationState.BaseInvestmentPoints_month()  # returns a field; the overload with a faction, which works the number out, is not used
+PavonisInteractive.TerraInvicta.TINationState.BoostGainHigh  # fills caches only: TIRegionState._mapRegionTemplate, TIGameState.template, TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.BoostGainLow  # fills caches only: TIRegionState._mapRegionTemplate, TIGameState.template, TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.CanDirectInvest  # as ValidPriority, which it calls; otherwise fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.CanLeaveFederation  # fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TINationState.CanLeaveFederationFeedback  # makes a new text; fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TINationState.EverAllowedForDirectInvest  # reads only: compares its argument
+PavonisInteractive.TerraInvicta.TINationState.GetAccumulatedInvestmentPoints  # reads only: TryGetValue, so a priority without points is not added
+PavonisInteractive.TerraInvicta.TINationState.GetMonthlyUnrestMovement  # as get_unrestRestState, which it calls; it changes nothing itself
+PavonisInteractive.TerraInvicta.TINationState.GetPublicOpinionOfFaction(FactionIdeology)  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TINationState.InvestmentPointDirectPurchasePrice  # docs/visibility.md, "Reads that write": makes a new cost; otherwise fills caches only: GameStateManager lookups, TIGameState.template, TIBilateralTemplate lookups, TemplateManager._global, TIRegionState._mapRegionTemplate, TIGlobalConfig.requiredInvestmentPoints, cachedGlobalGDP_CampaignStart, fixedPCGDPToRaiseBaseCPMaintenanceCostBy1; no event, no random draw
+PavonisInteractive.TerraInvicta.TINationState.MaxDirectInvestIPsRemainingThisYear  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.SustainabilityValueForDisplay  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.ValidPriority(PriorityType)  # docs/visibility.md, "Reads that write": keeps the best sustainability for one frame; otherwise fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups; no random draw
+PavonisInteractive.TerraInvicta.TINationState.controlPoints  # reads a field
+PavonisInteractive.TerraInvicta.TINationState.federation  # reads a field
+PavonisInteractive.TerraInvicta.TINationState.get_ControlPointMaintenanceCost  # docs/visibility.md, "Reads that write": fills caches only: GameStateManager lookups, TIGameState.template, TIBilateralTemplate lookups, TemplateManager._global, cachedGlobalGDP_CampaignStart, fixedPCGDPToRaiseBaseCPMaintenanceCostBy1; reads no income, raises no event, no random draw
+PavonisInteractive.TerraInvicta.TINationState.get_GDP  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_MaxAnnualDirectInvestIPs  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.get_allies  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_boostIncome_month_dekatons  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_cohesion  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_currentBoost_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_currentMissionControl  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_democracy  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_education  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_executiveFaction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_extant  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_inFederation  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_inequality  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_maxFunding_year  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_maxNavies  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TINationState.get_military  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_militaryTechLevel  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_numNavies  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_numNuclearWeapons  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_numStandardArmies  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_perCapitaGDP  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_population  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_regions  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_research_month  # docs/visibility.md, "Reads that write": can be the first to store an adviser's final attribute, which gives the same value whoever asks first; otherwise fills caches only: StatModifier._modifierValue, TIGameState.template, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups; no random draw, because none of the 8 kinds of condition in TITraitTemplate.json reaches one
+PavonisInteractive.TerraInvicta.TINationState.get_rivals  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_spaceFundingIncome_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_spaceFunding_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_sustainability  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_unrest  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINationState.get_unrestRestState  # docs/visibility.md, "Reads that write": fills caches only: GameStateManager lookups, TIGameState.template, TIBilateralTemplate lookups, TemplateManager._global, cachedGlobalGDP_CampaignStart, fixedPCGDPToReduceUnrestBy1; no event, no random draw
+PavonisInteractive.TerraInvicta.TINationState.get_wars  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINaturalSpaceObjectState  # type only: what goes around what, read through TIGameState
+PavonisInteractive.TerraInvicta.TINotificationQueueState.get_notificationQueue  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINotificationQueueState.get_notificationSummaryQueue  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TINotificationQueueState.get_panelSummaryQueue  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrbitState  # type only: read through TIGameState
+PavonisInteractive.TerraInvicta.TIOrgState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIOrgState.CouncilorCanAcquire  # for a councilor on a fleet in transfer it brings the fleet to the current time and can raise ShipDeltaVChange, as the map does each frame ("Reads that write" in visibility.md); otherwise fills caches only: GameStateManager lookups, TIGameState.template, TIRegionState._mapRegionTemplate and _spaceBody, TemplateManager._global
+PavonisInteractive.TerraInvicta.TIOrgState.GetPurchaseCost  # fills caches only: GameStateManager lookups, TIGameState.template, TemplateManager._global; otherwise writes to the new cost object that it returns
+PavonisInteractive.TerraInvicta.TIOrgState.GetTransferCost  # fills caches only: TemplateManager._global; otherwise writes to the new cost object that it returns
+PavonisInteractive.TerraInvicta.TIOrgState.IsEligibleForFaction  # fills caches only: TIGameState.template, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TIOrgState.MCBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.administration  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.command  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.economyBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.environmentBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.espionage  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.get_adjustedIncomeBoost_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_adjustedIncomeInfluence_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_adjustedIncomeMoney_month  # docs/visibility.md, "Reads that write": can be the first to store cachedGlobalGDP, only with a scenario rule that no template sets; otherwise fills caches only: GameStateManager lookups, TIGameState.template
+PavonisInteractive.TerraInvicta.TIOrgState.get_adjustedIncomeOps_month  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_adjustedIncomeResearch_month  # docs/visibility.md, "Reads that write": can be the first to store cachedGlobalResearch, only with a scenario rule that no template sets; otherwise fills caches only: GameStateManager lookups, TIGameState.template
+PavonisInteractive.TerraInvicta.TIOrgState.get_applyingBonuses  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_assignedCouncilor  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_homeNation  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_homeRegion  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_prohibitedOwnerTraits  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_projectGranted  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TIOrgState.get_requiredOwnerTraits  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIOrgState.get_requiresNationInterest  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TIOrgState.get_techBonuses  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TIOrgState.governmentBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.incomeMissionControl  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.investigation  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.knowledgeBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.militaryBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.miningBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.missionsGranted  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.oppressionBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.persuasion  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.projectCapacityGranted  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.science  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.security  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.spaceDevBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.spaceflightBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.spoilsBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.tier  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.unityBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIOrgState.welfareBonus  # reads a field
+PavonisInteractive.TerraInvicta.TIPromptQueueState.ActivePlayerHasSaveBlockingPrompt  # reads only: copies the two lists of prompts and compares names; FindGameState only looks the queue up
+PavonisInteractive.TerraInvicta.TIRegionAlienEntityState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIRegionAlienEntityState.VisibleToFaction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIRegionEntityState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIRegionEntityState.get_region  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIRegionSpaceFacilityState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TIRegionState  # type only: read through TIGameState
+PavonisInteractive.TerraInvicta.TIResourcesCost.CanAfford  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIResourcesCost.GetSingleCostValue  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TIResourcesCost.get_completionTime_days  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceAssetState.VisibleToFaction  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TISpaceAssetState.get_faction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceAssetState.get_orbitState  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceBodyState  # what is selected is cast to it, to say what it is
+PavonisInteractive.TerraInvicta.TISpaceBodyState.get_irradiatedMultiplier  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TISpaceBodyState.habSites  # reads a field
+PavonisInteractive.TerraInvicta.TISpaceFleetState  # tested for: a fleet is named only after PrivateState.HasFleetName
+PavonisInteractive.TerraInvicta.TISpaceFleetState.dockedLocation  # reads a field
+PavonisInteractive.TerraInvicta.TISpaceFleetState.get_currentDeltaV_kps  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceFleetState.get_ships  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceFleetState.get_trajectory  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceFleetState.get_transferAssigned  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceGameState.get_barycenter  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceObjectState.get_objectType  # fills caches only: TIGameState.template
+PavonisInteractive.TerraInvicta.TISpaceShipState  # tested for: to find the fleet of a ship
+PavonisInteractive.TerraInvicta.TISpaceShipState.get_faction  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceShipState.get_fleet  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TISpaceShipState.get_template  # fills caches only: TIGameState.template, TIMissionState._missionTemplate
+PavonisInteractive.TerraInvicta.TITimeState  # PrivateState casts the stored time to it, to read its date
+PavonisInteractive.TerraInvicta.TITimeState.Now  # fills a new TIDateTime and one cache: GameStateManager.time
+PavonisInteractive.TerraInvicta.TIUtilities.GetLocationString  # docs/visibility.md, "Reads that write": for a fleet or ship, only after PrivateState.HasFleetName; otherwise fills caches only: TIGameState.template, TIMissionState._missionTemplate, TIRegionState._mapRegionTemplate, TIRegionState._spaceBody, TemplateManager._global, GameStateManager lookups
+PavonisInteractive.TerraInvicta.TabbedPaneController  # type only: tabs are compared by reference
+PavonisInteractive.TerraInvicta.TabbedPaneManager.get_activeTab  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Tasks.AICouncilorMissionPlanner  # type only: PrivateState looks up one field of its lambdas, and the method <PlanMissions>b__97_0 that the field belongs to
+PavonisInteractive.TerraInvicta.TechProgress.accumulatedResearch  # reads a field
+PavonisInteractive.TerraInvicta.TechProgress.factionContributions  # reads a field
+PavonisInteractive.TerraInvicta.TechProgress.get_techTemplate  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TemplateManager.Find  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.TemplateManager.get_global  # fills caches only: TemplateManager._global
+PavonisInteractive.TerraInvicta.TradeItemType  # type only: enum constants
+PavonisInteractive.TerraInvicta.Trajectory.collisionTarget  # reads a field
+PavonisInteractive.TerraInvicta.Trajectory.exitsSolarSystem  # reads a field
+PavonisInteractive.TerraInvicta.Trajectory.get_destinationFleet  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Trajectory.get_destinationOrbit  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Trajectory.get_destinationStation  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Trajectory.get_finalArrivalTime  # reads only: writes.py finds no write
+PavonisInteractive.TerraInvicta.Trajectory.launched  # reads a field
+PriorityType  # type only: enum constants
+ProjectProgress.accumulatedResearch  # reads a field
+ProjectProgress.completed  # reads a field
+ProjectProgress.get_projectTemplate  # reads only: writes.py finds no write
+ProjectProgress.slot  # reads a field
+SpaceObjectType  # type only: enum constants
+SummaryCategory  # type only: enum constants
+TIDataTemplate.get_dataName  # reads only: writes.py finds no write
+TIDataTemplate.get_displayName  # fills caches only: TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, GameStateManager lookups
+TIDateTime  # type only: PrivateState casts to it, to read the date
+TIDateTime.ExportTime  # reads only: writes.py finds no write
+TIDateTime.day  # reads a field
+TIDateTime.month  # reads a field
+TIDateTime.year  # reads a field
+TIFactionIdeologyTemplate.GetFactionByIdeology  # fills caches only: GameStateManager.factions
+TIFactionIdeologyTemplate.ideology  # reads a field
+TIGenericTechTemplate  # PrivateState casts the tech selected in the tree to it
+TIGenericTechTemplate.GetResearchCost  # fills caches only: GameStateManager lookups
+TIGenericTechTemplate.IsEverAvailableToFaction  # fills caches only, in the override for a project: TIGenericTechTemplate.cachedTechPrereqs, cachedAltTechPrereq0, cachedAltTechPrereq1, cachedAltPrereq0, cachedAltPrereq1
+TIGenericTechTemplate.ShouldHide  # fills caches only: TIGameState.template, TIGenericTechTemplate.cachedAltPrereq0, TIGenericTechTemplate.cachedAltPrereq1, TIGenericTechTemplate.cachedAltTechPrereq0, TIGenericTechTemplate.cachedAltTechPrereq1, TIGenericTechTemplate.cachedTechPrereqs, TIMissionState._missionTemplate, TemplateManager._global, GameStateManager lookups
+TIGenericTechTemplate.get_AltTechPrereq0  # fills caches only: TIGenericTechTemplate.cachedAltTechPrereq0, cachedAltPrereq0
+TIGenericTechTemplate.get_AltTechPrereq1  # fills caches only: TIGenericTechTemplate.cachedAltTechPrereq1, cachedAltPrereq1
+TIGenericTechTemplate.get_TechPrereqs  # fills caches only: TIGenericTechTemplate.cachedTechPrereqs
+TIGlobalConfig.alienFactionHateWarValue  # reads a field
+TIGlobalConfig.intelToSeeFactionObjectives  # reads a field
+TIGlobalConfig.intelToSeeFactionProjects  # reads a field
+TIGlobalConfig.intelToSeeFactionResources  # reads a field
+TIGlobalConfig.intelToSeeFactionUnassignedOrgs  # reads a field
+TIGlobalConfig.maxHabBoostFromEarthDuration_days  # reads a field
+TIHabModuleTemplate.BoostCostFromEarth  # docs/visibility.md, "Reads that write": fills caches only, as CostFromEarth, which calls it
+TIHabModuleTemplate.CostFromEarth  # docs/visibility.md, "Reads that write": fills caches only, among them positions of bodies for the current time; otherwise writes to new objects that it makes; no random draw, no income read, no event
+TIHabModuleTemplate.get_RequiredProject  # reads only: writes.py finds no write
+TIHabModuleTemplate.missionControl  # reads a field
+TIInputManager.receivingInputForNarrativeHotkeys  # reads a static field, which the game sets when the window's buttons can be pressed
+TIMissionCondition  # type only: element of TIMissionTemplate.conditions, only type-tested
+TIMissionCondition_VictoryCondition  # type only: tested for, to find the missions whose targets must not be listed
+TIMissionCost.GetCost  # fills caches only: TemplateManager._global
+TIMissionCost.MeetsCondition  # reads only: writes.py finds no write
+TIMissionCost.resourceType  # reads a field
+TIMissionCost_Bonus  # type only: tested for
+TIMissionOutcome  # type only: enum constants
+TIMissionResolution.GetSuccessChance  # docs/visibility.md, "Reads that write": can be the first to store final attributes, council sums, and other factions' incomes and mission control, as the mission screen does; for the player's own, called only while those that it can refresh are up to date (OddsState.IsUpToDate, called in OddsPass.IsReady), so the spend slider is not reset; stores the mission's resource in heldResource for a label; otherwise fills caches only; no random draw, because none of the 8 kinds of condition in TITraitTemplate.json reaches one, and AI_AtWarWithFaction asks only for WarOnFaction and truce goals, whose checks draw nothing
+TIMissionTarget_Org  # type only: tells a mission that takes orgs by its target
+TIMissionTargeting  # the targeting mode is cast to it, to ask for its mission
+TIMissionTargeting.get_missionTemplate  # reads only: writes.py finds no write
+TIMissionTemplate.CanAfford  # fills caches only: TIGameState.template, TIMissionState._missionTemplate, GameStateManager.missionPhase
+TIMissionTemplate.GetValidTargets  # docs/visibility.md, "Reads that write": can be the first to store final attributes; the player's own incomes and mission control are up to date (OddsState.IsUpToDate, called in OddsPass.IsReady), so the spend slider is not reset; otherwise fills caches only; no random draw, because OddsSource never asks for a mission with a victory condition, none of the 8 kinds of condition in TITraitTemplate.json reaches one, and AI_AtWarWithFaction asks only for WarOnFaction and truce goals, whose checks draw nothing
+TIMissionTemplate.conditions  # reads a field
+TIMissionTemplate.cost  # reads a field
+TIMissionTemplate.get_ContestedMission  # reads only: writes.py finds no write
+TIMissionTemplate.get_hasCost  # reads only: writes.py finds no write
+TIMissionTemplate.resolutionMethod  # reads a field
+TIMissionTemplate.target  # reads a field
+TIObjectiveTemplate.GetChildMilestones  # reads only: it adds to a list that it makes
+TIObjectiveTemplate.HasChildMilestone  # reads only: writes.py finds no write
+TIObjectiveTemplate.displayName  # reads only: writes.py finds no write
+TIObjectiveTemplate.get_targetHabModuleTemplate  # reads only: writes.py finds no write
+TIObjectiveTemplate.get_targetProjectTemplate  # reads only: writes.py finds no write
+TIObjectiveTemplate.get_targetTechTemplate  # reads only: writes.py finds no write
+TIObjectiveTemplate.objectiveType  # reads a field
+TIObjectiveTemplate.solutionUnresolved  # fills caches only: TIFactionState._winningOrgTemplate, TIDataTemplate._displayName, TIGameState.template, GameStateManager lookups
+TIOperationTemplate.GetPossibleTargets  # called on the operations that found an outpost or a platform; fills caches only: GameStateManager lookups, TIGameState.template, TIRegionState._mapRegionTemplate and _spaceBody
+TIOperationTemplate.OpVisibleToActor  # docs/visibility.md, "Reads that write": called on the operations for a probe, an outpost and a platform; can be the first to store that the player can explore a body, as CanProspectWithProbe; otherwise fills caches only
+TIProjectTemplate  # type only: read through TIDataTemplate and TIGenericTechTemplate
+TISpaceShipTemplate.get_fullClassName  # fills caches only: TIDataTemplate._displayName, TIGameState.template, TIMissionState._missionTemplate, TISpaceShipTemplate._hullTemplate, GameStateManager lookups
+TITargeting  # type only: cast to TIMissionTargeting
+TITechTemplate  # type only: read through TIDataTemplate and TIGenericTechTemplate
+TITraitTemplate  # type only: read through TIDataTemplate
+TechBonus.bonus  # reads a field
+TechBonus.category  # reads a field
+TechCategory  # type only: enum
+TradeOffer  # type only: holds TreatyType
+TradeOffer+TreatyType  # type only: enum constants
+Utilities.VariableTruncate(Single, Int32)  # reads only: writes.py finds no write

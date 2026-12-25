@@ -1,0 +1,17 @@
+[
+  {
+    "dataName": "Government",
+    "friendlyName": "Official",
+    "statMods": [{ "stat": "Administration", "operation": "Additive", "strValue": "1" }],
+    "techBonuses": [{ "category": "SocialScience", "bonus": 0.15 }],
+    "priorityBonuses": [],
+    "incomeInfluence": 1.5,
+    "missionsGrantedNames": ["Advise", "Sleepwalks"],
+    "specialTraitRule": "Government",
+    "baseChance": 3,
+    "upgradesFrom": "Intern",
+    "projectDataName": "Project_HushedBeacon"
+  },
+  { "dataName": "Boss", "friendlyName": "Senator", "statMods": [], "techBonuses": [], "priorityBonuses": [] },
+  { "dataName": "Intern", "friendlyName": "Secret Intern", "statMods": [], "techBonuses": [], "priorityBonuses": [] }
+]

@@ -1,0 +1,6 @@
+[
+  { "dataName": "Seoul", "mapRegionName": "map_North" },
+  { "dataName": "Busan", "mapRegionName": "map_South" },
+  { "dataName": "SaoTome", "mapRegionName": "map_Equator" },
+  { "dataName": "NoMap", "mapRegionName": "map_Missing" }
+]

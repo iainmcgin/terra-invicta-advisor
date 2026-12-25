@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The game-independent sources, held to the C# 6 that the mod is built with. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>6</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/Core/*.cs" />
+    <InternalsVisibleTo Include="Advisor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exactly the version the game ships: ProductVersion 13.0.2 in its Newtonsoft.Json.dll. -->
+    <PackageReference Include="Newtonsoft.Json" Version="[13.0.2]" />
+  </ItemGroup>
+
+</Project>

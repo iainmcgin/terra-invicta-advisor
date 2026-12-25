@@ -1,0 +1,21 @@
+[
+  {
+    "dataName": "OpenSky",
+    "friendlyName": "Open Sky",
+    "researchCost": 100,
+    "effects": ["Effect_CheaperKites"]
+  },
+  {
+    "dataName": "DeepSky",
+    "friendlyName": "Deep Sky",
+    "researchCost": 200,
+    "prereqs": ["OpenSky"],
+    "effects": ["Effect_Unlock_HushedBeacon", "Effect_BetterTelescopes"]
+  },
+  {
+    "dataName": "LanternTheory",
+    "friendlyName": "Lantern Theory",
+    "researchCost": 300,
+    "prereqs": ["DeepSky"]
+  }
+]

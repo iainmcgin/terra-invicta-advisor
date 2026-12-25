@@ -1,0 +1,29 @@
+[
+  {
+    "dataName": "Effect_WarnOfSleepwalks",
+    "value": 0.8,
+    "duration_months": -1
+  },
+  {
+    "dataName": "Effect_StopSleepwalks",
+    "duration_months": -1
+  },
+  {
+    "dataName": "Effect_CallTheNest",
+    "duration_months": -1
+  },
+  {
+    "dataName": "Effect_CheaperKites",
+    "value": 0.9,
+    "duration_months": -1
+  },
+  {
+    "dataName": "Effect_BetterTelescopes",
+    "value": 2,
+    "duration_months": -1
+  },
+  {
+    "dataName": "Effect_Unlock_HushedBeacon",
+    "duration_months": -1
+  }
+]
