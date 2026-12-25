@@ -1,0 +1,7 @@
+<Project>
+  <!-- The SDK reads the git repository to record its commit in what it builds. In 10.0.116 that fails on a SHA-256
+       repository, such as this one, and nothing here needs the commit. -->
+  <PropertyGroup>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>
