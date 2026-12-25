@@ -324,7 +324,7 @@ fn one_that_nothing_waits_for_alone_says_so() {
     assert!(said("A").starts_with("The A is all that is still missing before 1 step"));
 }
 
-/// Whether there are any or not, so that the note tells nothing.
+/// Whether there are any or not, so that the note does not tell which.
 #[test]
 fn every_answer_says_that_end_game_techs_are_not_listed() {
     let end = record("End", 1, &[], json!({"endGameTech": true}));

@@ -1,5 +1,7 @@
+use super::table::ROWS;
 use super::*;
 use crate::nation_value::tests::{nation, rules, world};
+use crate::priorities::progress;
 
 /// The answer with its rows as records again.
 fn ask(s: &Snapshot, given: Value) -> Value {

@@ -1,9 +1,11 @@
 //! What of a nation's production reaches the player.
 //!
-//! From `TIFederationState.MemberPooledResource_Year`: a federation pools Boost and Funding,
-//! and gives each member a part by the cube of its number of control points. Research and
-//! mission control are not pooled. Each control point then gets an equal part, and one with
-//! `benefits_disabled` gives its owner nothing.
+//! By `TIFederationState.MemberPooledResource_Year`, a federation pools Boost and Funding, and
+//! gives each member a part by the cube of its number of control points. Research and mission
+//! control are not pooled.
+//!
+//! Each control point then gets an equal part. The part of one with `benefits_disabled` is lost to
+//! its owner.
 
 use std::collections::BTreeMap;
 
@@ -63,13 +65,14 @@ pub(crate) fn sharing<'a>(s: &'a Snapshot, nation: &'a Nation) -> Sharing<'a> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Holding {
     AsNow,
-    /// As now, with the player's disabled points recovered.
+    /// The present points, with the player's disabled ones recovered.
     Recovered,
-    /// As if the player also held every point of the nation with this id.
+    /// The points as if the player also held every one of the nation with this ID.
     AllOf(i64),
 }
 
-/// The player's part (0 to 1) of what the points of `nation` get, with the bonus of a sector.
+/// Returns the player's part (0 to 1) of what the points of `nation` get, with the bonus of a
+/// sector.
 fn part(s: &Snapshot, nation: &Nation, holding: Holding, sector: (&str, f64)) -> f64 {
     let points = &nation.control_points;
     if points.is_empty() {
@@ -94,8 +97,8 @@ fn sector(kind: Pooled) -> (&'static str, f64) {
     }
 }
 
-/// How much of one more unit that `nation` makes reaches the player, by the member nation
-/// through which it does. `None`: not known.
+/// Returns how much of one more unit that `nation` makes reaches the player, by the member nation
+/// through which it does. `None` if that is not known.
 pub(crate) fn of_one_more(
     s: &Snapshot,
     nation: &Nation,
@@ -116,7 +119,7 @@ pub(crate) fn of_one_more(
     Some(parts.filter(|(_, part)| *part > 0.0).collect())
 }
 
-/// What the nation has a month after sharing. `None`: not known.
+/// Returns what the nation has a month after sharing, or `None` if that is not known.
 pub(crate) fn after_sharing(s: &Snapshot, nation: &Nation, kind: Pooled) -> Option<f64> {
     match sharing(s, nation) {
         Sharing::NotKnown => None,
@@ -128,8 +131,8 @@ pub(crate) fn after_sharing(s: &Snapshot, nation: &Nation, kind: Pooled) -> Opti
     }
 }
 
-/// What the nation makes itself a month. `None`: it could not be read, so the number that the
-/// file must have means nothing.
+/// Returns what the nation makes itself a month. `None` if it could not be read: the file must have
+/// a number there, which then has no meaning.
 pub(crate) fn made(nation: &Nation, kind: Pooled) -> Option<f64> {
     let (field, value) = match kind {
         Pooled::Boost => ("boost_month", nation.boost_month),
@@ -138,7 +141,7 @@ pub(crate) fn made(nation: &Nation, kind: Pooled) -> Option<f64> {
     (!nation.unknown.iter().any(|u| u == field)).then_some(value)
 }
 
-/// What the player gets a month of an amount that the nation has after sharing.
+/// Returns what the player gets a month of an amount that the nation has after sharing.
 pub(crate) fn of_amount(
     s: &Snapshot,
     nation: &Nation,
@@ -153,16 +156,18 @@ pub(crate) fn research(s: &Snapshot, nation: &Nation, holding: Holding) -> Optio
     Some(nation.research_month? * part(s, nation, holding, KNOWLEDGE))
 }
 
-/// What of a nation's amount after sharing one more control point there would bring. A bonus of
-/// a sector counts only if the player holds that sector already. In a federation, the parts of
-/// the members go by their number of points, whoever holds them, so nothing else changes.
+/// Returns what part of a nation's amount after sharing one more control point there would bring.
+///
+/// A bonus of a sector counts only if the player holds that sector already. In a federation, the
+/// parts of the members go by their number of points, whoever holds them, so they stay the same.
 fn part_of_one_point(s: &Snapshot, nation: &Nation, sector: (&str, f64)) -> f64 {
     let points = &nation.control_points;
     let held = points.iter().any(|p| p.type_ == sector.0 && is_mine(s, p));
     (if held { sector.1 } else { 1.0 }) / points.len().max(1) as f64
 }
 
-/// Boost or Money a month from one more control point in `nation`. `None`: not known.
+/// Returns the Boost or Money a month from one more control point in `nation`, or `None` if it is
+/// not known.
 pub(crate) fn from_one_point(s: &Snapshot, nation: &Nation, kind: Pooled) -> Option<f64> {
     Some(after_sharing(s, nation, kind)? * part_of_one_point(s, nation, sector(kind)))
 }
@@ -171,39 +176,78 @@ pub(crate) fn research_from_one_point(s: &Snapshot, nation: &Nation) -> Option<f
     Some(nation.research_month? * part_of_one_point(s, nation, KNOWLEDGE))
 }
 
-/// The least and the most mission control that one more point brings: see `mission_control`.
-/// `None`: the player holds them all.
+/// Returns the mission control that point `i` gives if its nation has `total` and `points` points.
+///
+/// `TINationState.GetMissionControlFromControlPoint` divides it without a remainder, and gives the
+/// rest one by one to the last points. The executive is the last. Both the division and the remainder
+/// round towards 0, there as in Rust. So of a negative amount each point gets the whole share, and the
+/// rest goes to nobody: -3 on 2 points is -1 for each.
+fn mission_control_of_point(total: i64, points: i64, i: i64) -> i64 {
+    total / points + i64::from(i >= points - total % points)
+}
+
+/// Returns the least and the most mission control that one more point brings: see
+/// [`mission_control`]. `None` if the player holds them all.
 pub(crate) fn mission_control_from_one_point(s: &Snapshot, nation: &Nation) -> Option<(i64, i64)> {
     let points = nation.control_points.len() as i64;
-    let others = (0..points).filter(|i| !is_mine(s, &nation.control_points[*i as usize]));
-    let gives = others.map(|i| {
-        let rest = nation.mission_control % points;
-        nation.mission_control / points + i64::from(i >= points - rest)
-    });
+    let others = (0..).zip(&nation.control_points);
+    let others = others.filter(|(_, point)| !is_mine(s, point));
+    let gives = others.map(|(i, _)| mission_control_of_point(nation.mission_control, points, i));
     gives.clone().min().zip(gives.max())
 }
 
-/// The mission control that the player gets, and whether one more would be theirs.
+/// Returns the mission control that the player gets, and whether one more would add to it.
 ///
-/// The game divides it without a remainder, and gives the rest one by one to the last
-/// points. The executive is the last. In both real files the sum over the player's nations is
-/// their capacity less two from elsewhere.
+/// In both real files the sum over the player's nations is their capacity less two from elsewhere.
 pub(crate) fn mission_control(s: &Snapshot, nation: &Nation) -> (i64, bool) {
     let points = nation.control_points.len() as i64;
-    if points == 0 {
-        return (0, false);
-    }
-    let gives = |i: i64| {
-        let point = &nation.control_points[i as usize];
-        is_mine(s, point) && !point.benefits_disabled
+    let of = |total: i64| -> i64 {
+        (0..)
+            .zip(&nation.control_points)
+            .filter(|(_, point)| is_mine(s, point) && !point.benefits_disabled)
+            .map(|(i, _)| mission_control_of_point(total, points, i))
+            .sum()
     };
-    let (each, rest) = (
-        nation.mission_control / points,
-        nation.mission_control % points,
-    );
-    let now = (0..points)
-        .filter(|i| gives(*i))
-        .map(|i| each + i64::from(i >= points - rest))
-        .sum();
-    (now, gives(points - 1 - rest))
+    let now = of(nation.mission_control);
+    (now, of(nation.mission_control + 1) > now)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::nation_value::tests::{nation, world};
+
+    /// Returns [`mission_control`] for points as in [`nation`], with `total` in the nation.
+    fn of(points: &str, total: i64) -> (i64, bool) {
+        let mut record = nation(1, "Norse", points);
+        record["mission_control"] = json!(total);
+        let s = world(vec![record], &[]);
+        mission_control(&s, &s.nations[0])
+    }
+
+    #[test]
+    fn the_rest_goes_to_the_last_points() {
+        assert_eq!(of("mr", 3), (1, true));
+        assert_eq!(of("rm", 3), (2, false));
+        assert_eq!(of("rm", 4), (2, true));
+        assert_eq!(of("dm", 3), (2, false));
+    }
+
+    #[test]
+    fn the_rest_of_a_negative_amount_goes_to_nobody() {
+        assert_eq!(of("mm", -3), (-2, false));
+        assert_eq!(of("mr", -3), (-1, false));
+        assert_eq!(of("mmm", -1), (0, false));
+        assert_eq!(of("rm", 0), (0, true));
+    }
+
+    #[test]
+    fn one_more_of_a_negative_amount_can_end_a_whole_share() {
+        assert_eq!(of("mm", -2), (-2, true));
+        assert_eq!(of("mr", -2), (-1, true));
+        assert_eq!(of("rr", -2), (0, false));
+        assert_eq!(of("dr", -2), (0, false));
+    }
 }

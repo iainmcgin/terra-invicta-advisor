@@ -7,7 +7,7 @@ using TerraInvictaAdvisor.Core;
 
 namespace TerraInvictaAdvisor.Tests;
 
-// Alone: one test sets JsonConvert.DefaultSettings, which holds for the whole process.
+// Alone: one test sets JsonConvert.DefaultSettings, which applies to the whole process.
 [CollectionDefinition(nameof(JsonTextTests), DisableParallelization = true)]
 public class JsonTextCollection;
 
@@ -152,7 +152,7 @@ public class JsonTextTests
             json["errors"]!.Values<string>());
     }
 
-    // No record in the model has such a number or map without an `unknown` list today.
+    // No record in the model has such a number or map without an `unknown` list.
     private sealed class PlainDoc
     {
         [JsonProperty("records")]

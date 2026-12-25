@@ -471,7 +471,7 @@ public class PassRunnerTests
         Assert.Equal(fails ? 0 : 1, completions);
         Assert.Contains(errors, e => e.Message == "clock");
 
-        // The interval still holds once the clock is back.
+        // The interval still applies when the clock works again.
         clockBroken = false;
         now += 99;
         Tick(runner);

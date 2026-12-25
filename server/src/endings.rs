@@ -38,7 +38,8 @@ pub(crate) fn target_in(report: &str) -> Option<&str> {
     (!name.is_empty() && name.chars().count() <= 80).then_some(name)
 }
 
-/// A line of the game's log on a mission as "2028-01-06 Bo Lind: Advise, Germany: completed". `None`: the line is of another form.
+/// A line of the game's log on a mission as "2028-01-06 Bo Lind: Advise, Germany: completed".
+/// `None`: the line is of another form.
 fn in_short(told: &Told) -> Option<String> {
     let line = told.line();
     let name = doer(told)?;
@@ -181,7 +182,7 @@ impl Ending<'_> {
         (format!("{}: {outcome}", shortened(&about, room)), true)
     }
 
-    /// The same without the date of the result.
+    /// `text` without the date of the result and the trade.
     pub fn short(&self, running: bool) -> String {
         let ending = self.outcome(running).to_string();
         match (self.plan(), self.result) {
@@ -241,8 +242,8 @@ impl<'a> Results<'a> {
             of_planned: HashMap::new(),
             taken: HashSet::new(),
         };
-        // The newest phase first: one of the day on which it began is its own if it planned
-        // that mission and has no later one. Else it is left for the phase before.
+        // The newest phase first. A result of the day on which a phase began is its own if it
+        // planned that mission and has no later result. Else it is left for the phase before.
         for phase in chronicle.phases.iter().rev() {
             let next = results.next(phase.date);
             for (i, planned) in phase.missions.iter().enumerate() {
@@ -324,13 +325,30 @@ impl<'a> Results<'a> {
                 trade: None,
             })
             .collect();
-        // One of the day on which a phase begins can belong to the phase before.
+        self.add_unplanned(s, date, &mut endings);
+        for ending in &mut endings {
+            ending.trade = ending.result.and_then(|told| self.trade(s, told));
+        }
+        let paid = self.share_costs(date, phase, &mut endings);
+        Over {
+            date,
+            recorded: phase.is_some(),
+            running: next.is_none(),
+            endings,
+            paid,
+        }
+    }
+
+    /// Adds the results of councilors without a planned mission. Such a mission was over before
+    /// anybody looked, or its phase has no record.
+    fn add_unplanned(&self, s: &Snapshot, date: NaiveDate, endings: &mut Vec<Ending<'a>>) {
+        let next = self.next(date);
+        // A result of the day on which a phase begins can belong to the phase before.
         let nearness = |told: &Told| match told.date {
             day if day == date => 1,
             day if Some(day) == next => 2,
             _ => 0,
         };
-        // A mission that was over before anybody looked, and all of a phase without a record.
         let team = s.councilors.iter().filter(|c| c.is_mine);
         for councilor in team.map(|c| c.name.as_str()) {
             let is_planned = |e: &Ending| e.planned.is_some_and(|m| m.councilor == councilor);
@@ -352,9 +370,16 @@ impl<'a> Results<'a> {
                 });
             }
         }
-        for ending in &mut endings {
-            ending.trade = ending.result.and_then(|told| self.trade(s, told));
-        }
+    }
+
+    /// Gives each mission what it cost, where the payments show it. Returns what they cost
+    /// together where they do not.
+    fn share_costs(
+        &self,
+        date: NaiveDate,
+        phase: Option<&Phase>,
+        endings: &mut [Ending<'a>],
+    ) -> Option<String> {
         let price = |ending: &Ending<'a>| {
             let planned = ending.planned;
             Price {
@@ -368,20 +393,13 @@ impl<'a> Results<'a> {
             None => Vec::new(),
         };
         let confirmed = phase.is_some_and(|phase| phase.confirmed);
-        let paid = match ledger::spent(&self.chronicle.payments, date, &prices, confirmed) {
+        match ledger::spent(&self.chronicle.payments, date, &prices, confirmed) {
             Spent::Nothing => None,
             Spent::By(i, price) => {
                 endings[i].paid = Some(price);
                 None
             }
             Spent::Together(text) => Some(text),
-        };
-        Over {
-            date,
-            recorded: phase.is_some(),
-            running: next.is_none(),
-            endings,
-            paid,
         }
     }
 }

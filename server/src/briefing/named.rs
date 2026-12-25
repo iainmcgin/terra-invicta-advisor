@@ -1,6 +1,6 @@
 //! The missions that the recorded strategy or a decision names for a councilor, such as "Rand
-//! investigates councilors of Project Exodus". `briefing` has them among the options, since a
-//! reader otherwise takes them for not possible.
+//! investigates councilors of Project Exodus". `briefing` lists them among the options: a reader
+//! takes a mission that is missing there for impossible.
 
 use std::ops::Range;
 
@@ -11,13 +11,13 @@ use crate::missions::Member;
 /// One mission of one councilor.
 pub(super) struct Named {
     pub note: u64,
-    /// As the game shows it.
+    /// The name of the mission on the game's screen.
     pub mission: String,
-    /// The part of the text that names it, which can also name the target.
+    /// The part of the text that names the mission. It can also name the target.
     pub part: String,
 }
 
-/// Those of `team[who]`, among `missions`.
+/// Returns the missions that `plans` name for `team[who]`, limited to `missions`.
 pub(super) fn of(plans: &[Plan], team: &[Member], who: usize, missions: &[&str]) -> Vec<Named> {
     let mut found: Vec<Named> = Vec::new();
     for plan in plans {
@@ -40,10 +40,11 @@ pub(super) fn of(plans: &[Plan], team: &[Member], who: usize, missions: &[&str])
     found
 }
 
-/// What `part` says of this councilor: all of it, or if it names others too, what follows the
-/// name. Then the same without what they should not do. `None`: nothing, or only that. A denial
-/// before the name counts whomever it is about: a mission that is left out costs less than one
-/// that the player ruled out.
+/// Returns what `part` says of this councilor, and the same without what it rules out.
+///
+/// That is all of `part`, or what follows the name if `part` names others too. `None` if it does
+/// not plan for them. A denial before the name counts whomever it is about: a mission that is left
+/// out costs less than one that the player ruled out.
 fn about<'a>(part: &'a str, team: &[Member], who: usize) -> Option<(&'a str, String)> {
     let words = |who: usize| -> Vec<&str> { team[who].name().split_whitespace().collect() };
     let places = |of: usize| {
@@ -80,7 +81,7 @@ fn about<'a>(part: &'a str, team: &[Member], who: usize) -> Option<(&'a str, Str
     Some((&part[from..to], kept.map(|(_, c)| c).collect()))
 }
 
-/// Each word in lower case, with its place. An apostrophe is a part of it.
+/// Returns each word in lower case, with its place. An apostrophe is part of a word.
 fn words_of(text: &str) -> Vec<(usize, String)> {
     let is_in_word = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’');
     let words = text.split(|c: char| !is_in_word(c));
@@ -92,7 +93,7 @@ fn words_of(text: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
-/// Whether a text rules something out, wherever the word for it is, also as "don't".
+/// Returns whether a text rules something out, wherever the word for it is, also as "don't".
 fn denies(text: &str) -> bool {
     const NOT: [&str; 18] = [
         "no", "not", "never", "without", "instead", "cannot", "nobody", "neither", "nor", "none",
@@ -113,9 +114,12 @@ fn denies(text: &str) -> bool {
     words.iter().any(is_not) || words.windows(2).any(is_pair)
 }
 
-/// What follows "stop", "avoid" or "skip", since a plan can also have them as its reason: in
-/// "Crackdown to stop their Coup", only the Coup is ruled out. `None`: they are about what
-/// comes before, as in "the Purge stops now". `own`: where the councilor is named.
+/// Returns the places of what a text rules out after "stop", "avoid" or "skip". `own` is where the
+/// councilor is named.
+///
+/// Only what follows the word counts, because a plan can also give it as a reason: "Crackdown to
+/// stop their Coup" rules out only the Coup. `None` if the word is about what comes before it, as
+/// in "the Purge stops now".
 fn ruled_out(text: &str, own: &[usize]) -> Option<Vec<Range<usize>>> {
     const STEMS: [&str; 3] = ["stop", "avoid", "skip"];
     const NO_OBJECT: [&str; 6] = ["now", "here", "for", "until", "at", "after"];
@@ -130,25 +134,31 @@ fn ruled_out(text: &str, own: &[usize]) -> Option<Vec<Range<usize>>> {
             return None;
         }
         let is_reason = i > 0 && words[i - 1].1 == "to";
-        // "Stop the Servants: Lind Purges" and "To avoid a loss, Lind Purges" are plans again
-        // from the name on. "Avoid the following: Lind to Purge" is not.
-        let is_plan_again = |name: &usize| {
-            text.get(*place..*name).is_some_and(|before| {
-                let object = before.split_once(':').map(|(object, _)| object);
-                let names_one = |object: &str| {
-                    let mut words = object.split_whitespace().skip(1);
-                    words.any(|word| word.starts_with(char::is_uppercase))
-                };
-                object.is_some_and(names_one) || (is_reason && before.contains([',', ':']))
-            })
+        let starts_a_plan = |name: &usize| {
+            let between = text.get(*place..*name);
+            between.is_some_and(|between| is_complete(between, is_reason))
         };
-        let end = own.iter().copied().filter(is_plan_again).min();
+        let end = own.iter().copied().filter(starts_a_plan).min();
         ranges.push(*place..end.unwrap_or(text.len()));
     }
     Some(ranges)
 }
 
-/// Where `word` is, not as a part of another one.
+/// Returns whether what is ruled out ends before a councilor's name, so that a plan starts there.
+/// `between` is the text from "stop", "avoid" or "skip" to the name.
+///
+/// That is so in "Stop the Servants: Lind Purges", which has an object with a name before the
+/// colon, and in "To avoid a loss, Lind Purges", which is a reason. It is not so in "Avoid the
+/// following: Lind to Purge".
+fn is_complete(between: &str, is_reason: bool) -> bool {
+    let is_name = |word: &str| word.starts_with(char::is_uppercase);
+    let before_colon = between.split_once(':').map(|(object, _)| object);
+    let has_a_name =
+        before_colon.is_some_and(|object| object.split_whitespace().skip(1).any(is_name));
+    has_a_name || (is_reason && between.contains([',', ':']))
+}
+
+/// Returns each place where `word` stands as a whole word.
 fn whole_words<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
     let is_free = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
     let places = text.match_indices(word).map(|(i, _)| i);
@@ -157,7 +167,7 @@ fn whole_words<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = usize> 
     })
 }
 
-/// Whether a text names a mission, also as "investigates councilors" or "purging".
+/// Returns whether a text names a mission, also as "investigates councilors" or "purging".
 fn says(text: &str, mission: &str) -> bool {
     let words = |text: &str| -> Vec<String> {
         let words = text.split(|c: char| !c.is_alphanumeric());
@@ -176,7 +186,7 @@ fn says(text: &str, mission: &str) -> bool {
 }
 
 impl Named {
-    /// Whether the text names this target, or whose it is.
+    /// Returns whether the text names this target, or the faction or nation that it belongs to.
     pub fn is_about(&self, names: &[&str]) -> bool {
         names.iter().any(|name| mentions(&self.part, name))
     }

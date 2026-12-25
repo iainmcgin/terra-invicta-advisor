@@ -47,7 +47,7 @@ namespace TerraInvictaAdvisor.Core
         private readonly Dictionary<string, List<Line>> byKey = new Dictionary<string, List<Line>>();
         private int lastNumber;
 
-        // Of the pass in progress.
+        // The next four belong to the pass in progress.
         private readonly Dictionary<string, int> told = new Dictionary<string, int>(); // By source and key.
         private readonly List<Line> found = new List<Line>(); // Oldest first.
         private readonly Dictionary<string, int> foundByKey = new Dictionary<string, int>();
@@ -74,15 +74,15 @@ namespace TerraInvictaAdvisor.Core
             foundByKey.Clear();
         }
 
-        // `template` stays in here: it is no word of the game's screens. `text` is as the game has it, only to tell
-        // lines apart. `make` is asked for a new line only, and gives null if it cannot be read.
+        // `template` and `text` only tell lines apart. The template is not exported, because the game's screens
+        // never show it. `make` is called for a new line only, and gives null if the line cannot be read.
         //
-        // `report` is asked once, with a new line. The game says by the alert settings of now who was alerted, so
-        // later it could give one that the player never saw. For the same reason it is not asked for lines from
-        // before the mod followed the session.
+        // `report` is called once, with a new line. The game decides from its present alert settings who was
+        // alerted, so a later call could give a report that the player never saw. For the same reason it is not
+        // called for lines from before the mod followed the session.
         //
-        // The same line can be in the news and in a log. Two equal ones in one source are two events, such as two
-        // equal modules destroyed at once.
+        // The same line from two sources is kept once, and two equal ones in one source are both kept:
+        // EventLog.Add says why.
         public void Add(string source, DateTime when, string template, string text, Func<LogEntry> make, Func<string> report)
         {
             Kept among = template != null && template.StartsWith(ShotTemplates, StringComparison.Ordinal) ? shots : others;
@@ -106,8 +106,9 @@ namespace TerraInvictaAdvisor.Core
             told[source + "|" + key] = before + 1;
         }
 
-        // `failed`: what this pass could not read. `queuesRead` is false if it saw none of the game's lines: those
-        // that are there now are then still to come, and as old as before.
+        // `failed`: what this pass could not read. `queuesRead` is false if it could not read the game's lines. The
+        // lines that are there now then come in a later pass, and are still from before the mod followed the session.
+        // So catching up ends only with a pass that has read them.
         public IEnumerator<object> Finish(List<string> failed, bool queuesRead = true)
         {
             ForgetLaterThanNow(shots);
@@ -126,7 +127,7 @@ namespace TerraInvictaAdvisor.Core
             if (queuesRead) catchingUp = false;
         }
 
-        // Of the ledger that the payments are from, as the caller has named it. 0: there are none yet.
+        // The caller's number for the state of the ledger that the payments are from. 0: there are none yet.
         public long PaymentsState { get; private set; }
 
         // The caller must not change the list afterwards.
@@ -149,7 +150,7 @@ namespace TerraInvictaAdvisor.Core
             return (changed || lastWriteFailed) && nowMs >= notBeforeMs;
         }
 
-        // For the writer, which then owns the document and its lists. The entries are shared, and nobody changes them.
+        // The writer then owns the document and its lists. It shares the entries, which stay as they are.
         public LogDoc Document(string modVersion, string campaignId, string gameDate, double nowMs)
         {
             changed = false;
@@ -220,7 +221,7 @@ namespace TerraInvictaAdvisor.Core
             if (same.Count == 0) byKey.Remove(line.Key);
         }
 
-        // Of the first line for which `holds`, in a list where it holds for all after that one.
+        // The index of the first line for which `holds` is true. It must be true for every line after that one.
         private static int FirstIndex(List<Line> lines, Predicate<Line> holds)
         {
             int low = 0;

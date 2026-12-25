@@ -52,7 +52,7 @@ namespace TerraInvictaAdvisor
         private static readonly MethodInfo LambdaCode = Found(PlannerLambdas == null ? null
             : typeof(AICouncilorMissionPlanner).GetNestedType("<>c", Hidden).GetMethod("<PlanMissions>b__97_0", Hidden), "AICouncilorMissionPlanner+<>c.<PlanMissions>b__97_0");
 
-        // The members above that this version of the game does not have, or null.
+        // The names of the looked-up members that this version of the game does not have. Null: it has all.
         public static string MissingFields()
         {
             return Missing.Count == 0 ? null : string.Join(", ", Missing);
@@ -81,8 +81,8 @@ namespace TerraInvictaAdvisor
             return ((TIDirtyResourcesTracker)DirtyIncomes.GetValue(faction)).IsResourceIncomeDirty(resource);
         }
 
-        // The same for all resources at once, bit 1 << (int)resource for each. The odds sweep asks on every
-        // frame, and FieldInfo.GetValue is the slow part.
+        // IsIncomeDirty for all resources at once, as bit 1 << (int)resource. The odds sweep asks on every frame, and
+        // FieldInfo.GetValue is the slow part.
         public static int DirtyIncomesOf(TIFactionState faction)
         {
             var tracker = (TIDirtyResourcesTracker)DirtyIncomes.GetValue(faction);
@@ -107,7 +107,8 @@ namespace TerraInvictaAdvisor
             return (date.year * 100 + date.month) * 100 + date.day;
         }
 
-        // The same from fields only, so that it can be asked while a worker runs. 0: no date.
+        // DateNumber of the game's present time, from fields only, so that it can be asked while a worker runs.
+        // 0: no date.
         public static int StoredDateNumber()
         {
             var time = (TITimeState)TimeState.GetValue(null);

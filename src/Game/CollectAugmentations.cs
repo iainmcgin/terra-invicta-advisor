@@ -7,7 +7,7 @@ namespace TerraInvictaAdvisor
     internal static partial class Collectors
     {
         // The rows of the "Spend XP" panel of an own councilor. The game makes the list anew on every call
-        // and draws nothing, so it is the one that the panel would show. Nothing here buys a row.
+        // without a random draw, so it is the one that the panel would show.
         private static List<Augmentation> AugmentationsOf(TICouncilorState own)
         {
             var rows = new List<Augmentation>();

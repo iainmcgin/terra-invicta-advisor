@@ -35,7 +35,7 @@ namespace TerraInvictaAdvisor.Core
             }
         }
 
-        // Whether `condition` holds for one of them. Null: for none, and it failed for at least one.
+        // Whether `condition` is true for one of them. Null: true for none, and it failed for at least one.
         public static bool? AnyHolds<T>(IEnumerable<T> items, Func<T, bool> condition)
         {
             bool failed = false;
@@ -59,7 +59,7 @@ namespace TerraInvictaAdvisor.Core
             if (!errors.Contains(error)) errors.Add(error);
         }
 
-        // `description` must name the list in general words: whatever it holds may be hidden.
+        // `description` must name the list in general words, because its items may be hidden.
         public static T[] List<T>(string description, Func<T[]> read, List<string> errors)
         {
             string reason = "";
@@ -94,14 +94,12 @@ namespace TerraInvictaAdvisor.Core
             }
         }
 
-        // The same for a number. Null also when it is not finite: a record without a list of unknown fields
-        // would be left out for that.
-        public static double? NumberOrNull(Func<double> read)
+        // For things that may not be reported: null when the read fails.
+        public static T OrNull<T>(Func<T> read) where T : class
         {
             try
             {
-                double value = read();
-                return double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : value;
+                return read();
             }
             catch (Exception)
             {
@@ -109,12 +107,14 @@ namespace TerraInvictaAdvisor.Core
             }
         }
 
-        // For things that may not be reported: null when the read fails.
-        public static T OrNull<T>(Func<T> read) where T : class
+        // OrNull for a number. Null also when it is not finite, because DocumentRepair would leave out a record
+        // without a list of unknown fields for that.
+        public static double? NumberOrNull(Func<double> read)
         {
             try
             {
-                return read();
+                double value = read();
+                return double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : value;
             }
             catch (Exception)
             {
@@ -241,7 +241,7 @@ namespace TerraInvictaAdvisor.Core
             }
         }
 
-        // `visible` is evaluated first, and `read` only when it holds.
+        // `visible` is evaluated first, and `read` only when that is true.
         public T Gated<T>(string field, Func<bool> visible, Func<T> read)
         {
             RefuseDefault<T>(field);
@@ -250,8 +250,8 @@ namespace TerraInvictaAdvisor.Core
             return default(T);
         }
 
-        // For a value that the game has not worked out yet. `ready` is asked only when `visible` holds,
-        // and `notReady` must be general: it is reported once, for all records together. Null: no report.
+        // For a value that the game may not have worked out yet. `ready` is evaluated only when `visible` is true.
+        // `notReady` must be general: it is reported once, for all records together. Null: no report.
         public T GatedWhenReady<T>(string field, Func<bool> visible, Func<bool> ready, string notReady, Func<T> read)
         {
             return Gated(field, visible, () =>

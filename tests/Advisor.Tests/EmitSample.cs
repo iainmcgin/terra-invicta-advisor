@@ -61,53 +61,8 @@ public class EmitSample
         MissionPhaseActive = true,
         Notes = { "There may be others.\nSecond line\twith a tab." },
         Errors = { "some faction incomes or mission control totals were not ready" },
-        Factions =
-        {
-            new Faction
-            {
-                Id = 4001, Name = "The Resistance", IsPlayer = true,
-                Resources = new() { ["Money"] = -1234.5, ["Boost"] = 7, ["Exotics"] = 0, ["Influence"] = 0.1 },
-                MonthlyIncome = new() { ["Money"] = -0.000001, ["Research"] = 1e21 },
-                MissionControlUsed = 14, MissionControlCapacity = 20.5,
-                ControlPointCapacity = 202, ControlPointUse = 204.5,
-                CurrentProjects = [], CompletedProjects = ["Project_A"], Objectives = ["Objective \"One\""],
-            },
-            new Faction
-            {
-                Id = 4002, Name = "Humanity First", Treaties = ["NAP", "Intel"], PoolOrgs = ["Pool Org"],
-                Unknown =
-                {
-                    "resources", "monthly_income", "mission_control_used", "mission_control_capacity",
-                    "control_point_capacity", "control_point_use",
-                    "current_projects", "completed_projects", "objectives",
-                },
-            },
-        },
-        Nations =
-        {
-            new Nation
-            {
-                // Numbers at the ends of what a double and an int can hold.
-                Id = int.MaxValue, Name = "Côte d'Ivoire", Gdp = double.MaxValue, PerCapitaGdp = double.Epsilon,
-                Population = 9007199254740993, Democracy = 8, Education = 10.25, Inequality = -0.0, Cohesion = 1.0 / 3,
-                Unrest = 1e-7, Sustainability = -3.5, MilitaryTech = 5, ControlPointCost = 6.25, NuclearWeapons = 0, Armies = 2,
-                ResearchMonth = 310, InvestmentPointsMonth = 41.25, UnrestRestValue = 10, UnrestChangeMonth = -0.5,
-                DirectInvestmentLimit = 95, DirectInvestmentLeft = 83, DirectInvestment = [new InvestmentPrice { Priority = "Economy", Cost = { ["Money"] = 64.4, ["Operations"] = 0.05 }, CanBuy = 83 }],
-                BoostMonth = -2.5, FundingMonth = -45, BoostMonthShared = 0.125, FundingMonthShared = 1.0 / 3, FundingLimitMonth = 1e-7, SpaceProgram = false,
-                BoostPerCompletion = 0.03333, BoostPerCompletionLow = 0.01, PriorityProgress = new() { ["Mission Control"] = 24.99 }, Regions = ["Sakha", "2026_Tehran"], Navies = 0, NaviesMax = 6,
-                Federation = new Ref { Id = 11001, Name = "Union africaine" }, CanLeaveFederation = false, LeaveFederationBlockedBy = ["Côte d'Ivoire leads."], MissionControl = -3, ExecutiveFaction = Player,
-                ControlPoints =
-                {
-                    new ControlPoint { Faction = Player, Type = "MassMedia", Executive = true, Defended = true, BenefitsDisabled = true, DisabledUntil = "2027-04-14", DefendedUntil = "2028-02-29", Priorities = new() { ["Mission Control"] = 3, ["Boost"] = 1 } },
-                    new ControlPoint { Type = "Aristocracy" },
-                },
-                PublicOpinion = { ["The Resistance"] = 0.31, ["Undecided"] = 0.69 },
-                Wars = { new Ref { Id = 5002, Name = "Türkiye" } },
-                Allies = { new Ref { Id = 5003, Name = "Japan" } },
-                Rivals = { new Ref { Id = 5004, Name = "China" } },
-            },
-            new Nation { Id = 5002, Name = "Türkiye", Unknown = { "research_month", "investment_points_month", "control_point_cost", "unrest_rest_value", "unrest_change_month", "direct_investment_limit", "direct_investment_left", "direct_investment" } },
-        },
+        Factions = FullFactions(),
+        Nations = FullNations(),
         Federations =
         [
             new Federation
@@ -121,97 +76,11 @@ public class EmitSample
             new PlayerObjective { Name = "Objective \"One\"", Type = "Secondary", Text = "Do it.", Count = 5, Progress = 0.5 },
             new PlayerObjective { Name = "Two", Type = "Primary", Text = "Finish it.", Needs = [new Needed { Kind = "project", DataName = "Project_B", Name = "Project B" }] },
         ],
-        Councilors =
-        {
-            new Councilor
-            {
-                Id = 6001, Name = AwkwardName, IsMine = true, Faction = Player, Job = "Spy", Location = "Łódź",
-                Attributes = new() { ["Persuasion"] = 25, ["Loyalty"] = -1 }, Traits = ["Loyal"], Orgs = [], Missions = ["Advise"],
-                CurrentMission = "Advise", MissionTarget = "Côte d'Ivoire", Turned = false, Xp = 0,
-                Augmentations =
-                [
-                    new Augmentation { Attribute = "Command", Xp = 20 },
-                    new Augmentation { Gains = "Résistant", Loses = "Loyal", Xp = 10, Cost = new() { ["Money"] = 0.5 }, Affordable = true },
-                ],
-            },
-            new Councilor
-            {
-                Id = -1, Name = "Unknown",
-                Unknown =
-                {
-                    "name", "faction", "job", "location", "attributes", "traits", "orgs", "missions", "current_mission",
-                    "mission_target", "turned", "xp", "augmentations",
-                },
-            },
-        },
-        Habs =
-        {
-            new Hab { Id = 7001, Name = "Alpha \\ Base", Faction = Player, Type = "Base", Tier = 3, Location = "Mars", Modules = ["Core", "Core"],
-                UnderConstruction = [new Construction { Module = "Core", Completion = "2027-04-02" }, new Construction { Module = "Core" }] },
-            new Hab { Id = 7002, Name = "Derelict", Type = "Station", Tier = 1, Location = "Low Earth Orbit", Unknown = { "modules", "under_construction" } },
-        },
-        Fleets =
-        {
-            new Fleet
-            {
-                Id = 8001, Name = "First 🚀", Faction = Player, Location = "Alpha", Destination = "Mars",
-                ShipCount = 2, ShipClasses = ["Gunship", "Gunship"], DeltaVKps = 12, Arrival = "2027-12-31",
-            },
-            new Fleet { Id = 8002, Name = "Unknown", Unknown = { "name", "faction", "destination", "arrival", "ship_count", "ship_classes", "delta_v_kps" } },
-        },
-        SpaceBodies =
-        [
-            new SpaceBody
-            {
-                Id = 10001, Name = "Luna", Orbits = "Earth", Survey = "probe_on_its_way", SurveyDue = "2027-03-01", CanSendProbe = true, MineBoost = 18.42,
-                Launches =
-                [
-                    new Launch { Kind = "probe", Cost = new() { ["Boost"] = 1.1, ["Money"] = 7.5 } },
-                    new Launch { Kind = "outpost", To = "Crater", Cost = new() { ["Boost"] = 5.1 }, Days = 34.5 },
-                ],
-                Sites =
-                [
-                    new HabSite
-                    {
-                        Site = "Crater", Irradiated = true, MonthlyOutput = null, LowestOutput = new() { ["Metals"] = 1 }, HighestOutput = new() { ["Metals"] = 2.5 },
-                        Base = null, BaseOwner = null, Outpost = new OutpostPrice { Cost = new() { ["Boost"] = 6.6, ["Money"] = 15.4 }, Days = 34.5 }, Unknown = { "monthly_output", "free" },
-                    },
-                ],
-            },
-            new SpaceBody
-            {
-                Id = 10002, Name = "Ceres", Survey = "done",
-                Sites =
-                [
-                    new HabSite
-                    {
-                        Site = "Occator", Unknown = { "irradiated" }, MonthlyOutput = new() { ["Water"] = 1.5 },
-                        Base = new Ref { Id = 7001, Name = "Base" }, BaseOwner = new Ref { Id = 4001, Name = "Us" }, Free = false,
-                    },
-                ],
-                Unknown = { "orbits", "can_send_probe", "launches" },
-            },
-        ],
-        Orgs =
-        [
-            new Org
-            {
-                Id = 9001, Name = "Łódź Group", Tier = 3, Place = "market", Cost = new() { ["Money"] = 120, ["Influence"] = 1.5 },
-                MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Persuasion"] = 2, ["Security"] = -1 },
-                PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02,
-                Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = [], RequiresNation = "Japan",
-                CanTake = [new Ref { Id = 6001, Name = AwkwardName }],
-            },
-            new Org
-            {
-                Id = 9002, Name = "Held Org", Tier = 1, Place = "councilor", Councilor = new Ref { Id = 6001, Name = AwkwardName }, Active = false,
-                Unknown =
-                {
-                    "monthly_income", "attributes", "priority_bonuses", "research_bonuses", "mining_bonus", "missions", "project", "requires_traits",
-                    "prohibits_traits", "requires_nation",
-                },
-            },
-        ],
+        Councilors = FullCouncilors(),
+        Habs = FullHabs(),
+        Fleets = FullFleets(),
+        SpaceBodies = FullSpaceBodies(),
+        Orgs = FullOrgs(),
         OtherOrgs =
         [
             new OtherOrg
@@ -220,29 +89,7 @@ public class EmitSample
                 Org = new Org { Id = 9003, Name = "Pool Org", Tier = 1, Place = "pool", MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Command"] = 2 }, PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02, Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = ["Pacifist"], RequiresNation = "Japan", },
             },
         ],
-        Research = new Research
-        {
-            Techs =
-            {
-                new Tech { DataName = "TechA", Name = "Tech A", Progress = 10, Cost = 2500, Leader = Player, Contributions = new() { ["The Resistance"] = 10, ["Humanity First"] = 0 }, MyWeight = 3, MyShare = 0.75 },
-                new Tech { DataName = "TechB", Name = "Tech B", Progress = 0, Cost = 12345678.9 },
-            },
-            FinishedTechs = { "TechC" },
-            MyProjects =
-            {
-                new Project { DataName = "Project_B", Name = "Project B", Progress = 0.5, Cost = 100, MyWeight = 1, MyShare = 0.25, SlotNumber = 1, Paused = false, Completed = false },
-                new Project { DataName = "Project_C", Name = "Project C", Progress = 333.6, Cost = 500, Paused = true },
-            },
-            ProjectSlots = new()
-            {
-                new ProjectSlot { SlotNumber = 1, OpenedBy = "always", Open = true, Project = "Project_B", NeedsPick = false },
-                new ProjectSlot { SlotNumber = 2, OpenedBy = "org", Open = true, NeedsPick = true },
-                new ProjectSlot { SlotNumber = 3, OpenedBy = "hab", Open = false },
-            },
-            AvailableProjects = { "Project_B" },
-            CompletedProjects = { "Project_A" },
-            VisibleProjects = { "Project_A", "Project_B", "Project_C" },
-        },
+        Research = FullResearch(),
         Alien = new Alien { ThreatLights = 5, KnownSites = { new AlienSite { Region = "Sibérie", Kind = "Landing" } } },
         MissionLog = new()
         {
@@ -254,6 +101,175 @@ public class EmitSample
             new ToldEvent { Date = "2027-02-27", Kind = "crackdown", Text = "Our adversaries did it.", Report = "It is vulnerable." },
             new ToldEvent { Date = "2027-02-15", Kind = "coup", Text = "A coup." },
         },
+    };
+
+    private static List<Faction> FullFactions() =>
+    [
+        new Faction
+        {
+            Id = 4001, Name = "The Resistance", IsPlayer = true,
+            Resources = new() { ["Money"] = -1234.5, ["Boost"] = 7, ["Exotics"] = 0, ["Influence"] = 0.1 },
+            MonthlyIncome = new() { ["Money"] = -0.000001, ["Research"] = 1e21 },
+            MissionControlUsed = 14, MissionControlCapacity = 20.5,
+            ControlPointCapacity = 202, ControlPointUse = 204.5,
+            CurrentProjects = [], CompletedProjects = ["Project_A"], Objectives = ["Objective \"One\""],
+        },
+        new Faction
+        {
+            Id = 4002, Name = "Humanity First", Treaties = ["NAP", "Intel"], PoolOrgs = ["Pool Org"],
+            Unknown =
+            {
+                "resources", "monthly_income", "mission_control_used", "mission_control_capacity",
+                "control_point_capacity", "control_point_use",
+                "current_projects", "completed_projects", "objectives",
+            },
+        },
+    ];
+
+    private static List<Nation> FullNations() =>
+    [
+        new Nation
+        {
+            // Numbers at the ends of what a double and an int can hold.
+            Id = int.MaxValue, Name = "Côte d'Ivoire", Gdp = double.MaxValue, PerCapitaGdp = double.Epsilon,
+            Population = 9007199254740993, Democracy = 8, Education = 10.25, Inequality = -0.0, Cohesion = 1.0 / 3,
+            Unrest = 1e-7, Sustainability = -3.5, MilitaryTech = 5, ControlPointCost = 6.25, NuclearWeapons = 0, Armies = 2,
+            ResearchMonth = 310, InvestmentPointsMonth = 41.25, UnrestRestValue = 10, UnrestChangeMonth = -0.5,
+            DirectInvestmentLimit = 95, DirectInvestmentLeft = 83, DirectInvestment = [new InvestmentPrice { Priority = "Economy", Cost = { ["Money"] = 64.4, ["Operations"] = 0.05 }, CanBuy = 83 }],
+            BoostMonth = -2.5, FundingMonth = -45, BoostMonthShared = 0.125, FundingMonthShared = 1.0 / 3, FundingLimitMonth = 1e-7, SpaceProgram = false,
+            BoostPerCompletion = 0.03333, BoostPerCompletionLow = 0.01, PriorityProgress = new() { ["Mission Control"] = 24.99 }, Regions = ["Sakha", "2026_Tehran"], Navies = 0, NaviesMax = 6,
+            Federation = new Ref { Id = 11001, Name = "Union africaine" }, CanLeaveFederation = false, LeaveFederationBlockedBy = ["Côte d'Ivoire leads."], MissionControl = -3, ExecutiveFaction = Player,
+            ControlPoints =
+            {
+                new ControlPoint { Faction = Player, Type = "MassMedia", Executive = true, Defended = true, BenefitsDisabled = true, DisabledUntil = "2027-04-14", DefendedUntil = "2028-02-29", Priorities = new() { ["Mission Control"] = 3, ["Boost"] = 1 } },
+                new ControlPoint { Type = "Aristocracy" },
+            },
+            PublicOpinion = { ["The Resistance"] = 0.31, ["Undecided"] = 0.69 },
+            Wars = { new Ref { Id = 5002, Name = "Türkiye" } },
+            Allies = { new Ref { Id = 5003, Name = "Japan" } },
+            Rivals = { new Ref { Id = 5004, Name = "China" } },
+        },
+        new Nation { Id = 5002, Name = "Türkiye", Unknown = { "research_month", "investment_points_month", "control_point_cost", "unrest_rest_value", "unrest_change_month", "direct_investment_limit", "direct_investment_left", "direct_investment" } },
+    ];
+
+    private static List<Councilor> FullCouncilors() =>
+    [
+        new Councilor
+        {
+            Id = 6001, Name = AwkwardName, IsMine = true, Faction = Player, Job = "Spy", Location = "Łódź",
+            Attributes = new() { ["Persuasion"] = 25, ["Loyalty"] = -1 }, Traits = ["Loyal"], Orgs = [], Missions = ["Advise"],
+            CurrentMission = "Advise", MissionTarget = "Côte d'Ivoire", Turned = false, Xp = 0,
+            Augmentations =
+            [
+                new Augmentation { Attribute = "Command", Xp = 20 },
+                new Augmentation { Gains = "Résistant", Loses = "Loyal", Xp = 10, Cost = new() { ["Money"] = 0.5 }, Affordable = true },
+            ],
+        },
+        new Councilor
+        {
+            Id = -1, Name = "Unknown",
+            Unknown =
+            {
+                "name", "faction", "job", "location", "attributes", "traits", "orgs", "missions", "current_mission",
+                "mission_target", "turned", "xp", "augmentations",
+            },
+        },
+    ];
+
+    private static List<Hab> FullHabs() =>
+    [
+        new Hab { Id = 7001, Name = "Alpha \\ Base", Faction = Player, Type = "Base", Tier = 3, Location = "Mars", Modules = ["Core", "Core"],
+            UnderConstruction = [new Construction { Module = "Core", Completion = "2027-04-02" }, new Construction { Module = "Core" }] },
+        new Hab { Id = 7002, Name = "Derelict", Type = "Station", Tier = 1, Location = "Low Earth Orbit", Unknown = { "modules", "under_construction" } },
+    ];
+
+    private static List<Fleet> FullFleets() =>
+    [
+        new Fleet
+        {
+            Id = 8001, Name = "First 🚀", Faction = Player, Location = "Alpha", Destination = "Mars",
+            ShipCount = 2, ShipClasses = ["Gunship", "Gunship"], DeltaVKps = 12, Arrival = "2027-12-31",
+        },
+        new Fleet { Id = 8002, Name = "Unknown", Unknown = { "name", "faction", "destination", "arrival", "ship_count", "ship_classes", "delta_v_kps" } },
+    ];
+
+    private static List<SpaceBody> FullSpaceBodies() =>
+    [
+        new SpaceBody
+        {
+            Id = 10001, Name = "Luna", Orbits = "Earth", Survey = "probe_on_its_way", SurveyDue = "2027-03-01", CanSendProbe = true, MineBoost = 18.42,
+            Launches =
+            [
+                new Launch { Kind = "probe", Cost = new() { ["Boost"] = 1.1, ["Money"] = 7.5 } },
+                new Launch { Kind = "outpost", To = "Crater", Cost = new() { ["Boost"] = 5.1 }, Days = 34.5 },
+            ],
+            Sites =
+            [
+                new HabSite
+                {
+                    Site = "Crater", Irradiated = true, MonthlyOutput = null, LowestOutput = new() { ["Metals"] = 1 }, HighestOutput = new() { ["Metals"] = 2.5 },
+                    Base = null, BaseOwner = null, Outpost = new OutpostPrice { Cost = new() { ["Boost"] = 6.6, ["Money"] = 15.4 }, Days = 34.5 }, Unknown = { "monthly_output", "free" },
+                },
+            ],
+        },
+        new SpaceBody
+        {
+            Id = 10002, Name = "Ceres", Survey = "done",
+            Sites =
+            [
+                new HabSite
+                {
+                    Site = "Occator", Unknown = { "irradiated" }, MonthlyOutput = new() { ["Water"] = 1.5 },
+                    Base = new Ref { Id = 7001, Name = "Base" }, BaseOwner = new Ref { Id = 4001, Name = "Us" }, Free = false,
+                },
+            ],
+            Unknown = { "orbits", "can_send_probe", "launches" },
+        },
+    ];
+
+    private static List<Org> FullOrgs() =>
+    [
+        new Org
+        {
+            Id = 9001, Name = "Łódź Group", Tier = 3, Place = "market", Cost = new() { ["Money"] = 120, ["Influence"] = 1.5 },
+            MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Persuasion"] = 2, ["Security"] = -1 },
+            PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02,
+            Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = [], RequiresNation = "Japan",
+            CanTake = [new Ref { Id = 6001, Name = AwkwardName }],
+        },
+        new Org
+        {
+            Id = 9002, Name = "Held Org", Tier = 1, Place = "councilor", Councilor = new Ref { Id = 6001, Name = AwkwardName }, Active = false,
+            Unknown =
+            {
+                "monthly_income", "attributes", "priority_bonuses", "research_bonuses", "mining_bonus", "missions", "project", "requires_traits",
+                "prohibits_traits", "requires_nation",
+            },
+        },
+    ];
+
+    private static Research FullResearch() => new()
+    {
+        Techs =
+        {
+            new Tech { DataName = "TechA", Name = "Tech A", Progress = 10, Cost = 2500, Leader = Player, Contributions = new() { ["The Resistance"] = 10, ["Humanity First"] = 0 }, MyWeight = 3, MyShare = 0.75 },
+            new Tech { DataName = "TechB", Name = "Tech B", Progress = 0, Cost = 12345678.9 },
+        },
+        FinishedTechs = { "TechC" },
+        MyProjects =
+        {
+            new Project { DataName = "Project_B", Name = "Project B", Progress = 0.5, Cost = 100, MyWeight = 1, MyShare = 0.25, SlotNumber = 1, Paused = false, Completed = false },
+            new Project { DataName = "Project_C", Name = "Project C", Progress = 333.6, Cost = 500, Paused = true },
+        },
+        ProjectSlots = new()
+        {
+            new ProjectSlot { SlotNumber = 1, OpenedBy = "always", Open = true, Project = "Project_B", NeedsPick = false },
+            new ProjectSlot { SlotNumber = 2, OpenedBy = "org", Open = true, NeedsPick = true },
+            new ProjectSlot { SlotNumber = 3, OpenedBy = "hab", Open = false },
+        },
+        AvailableProjects = { "Project_B" },
+        CompletedProjects = { "Project_A" },
+        VisibleProjects = { "Project_A", "Project_B", "Project_C" },
     };
 
     private static OddsDoc FullOdds()

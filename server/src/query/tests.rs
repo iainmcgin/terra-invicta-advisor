@@ -1,3 +1,4 @@
+use super::records::{Kind, kind};
 use super::*;
 
 const SAMPLE: &str = include_str!("../../../contract/samples/snapshot.json");

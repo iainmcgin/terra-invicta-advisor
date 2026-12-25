@@ -35,7 +35,7 @@ public class DocumentModelTests
             "OddsSchedule.Due", // Compares references.
             "PassRunner.Tick", // Asks only Equals of the identity, and does not look at what a step gives.
             "Reads.Moves", // Does not look at what a step gives.
-            "StepTimes.Watch", // The same.
+            "StepTimes.Watch", // Does not look at what a step gives.
         ],
         TakingObjects(typeof(SnapshotDoc).Assembly.GetTypes()));
 

@@ -34,7 +34,7 @@ namespace TerraInvictaAdvisor.Core
         private sealed class Pair
         {
             public OddsMission Mission;
-            public Ref[] Targets; // Null: has no name yet, or none could be read.
+            public Ref[] Targets; // Null: not named yet, or the name could not be read.
             // By target, then by SpendLevel, before the cut. Only through `shown` may one get into the document:
             // the digits that the cut removes depend on hidden attributes of the target.
             public double?[][] Chances;
@@ -243,7 +243,7 @@ namespace TerraInvictaAdvisor.Core
             return false;
         }
 
-        // Null when it is unknown or no number.
+        // Null when it is unknown or not a finite number.
         private static double? SpendAt(Pair pair, SpendLevel level)
         {
             double? spend = pair.Mission.Spends[(int)level];

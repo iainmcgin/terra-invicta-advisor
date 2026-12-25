@@ -18,7 +18,7 @@ from "Before you start" and paste the function `compare` from full check 2, and 
 
 1. **The campaign is unchanged** (4 minutes). Start the game. At the main menu, turn the mod **off** (Ctrl+F10).
    Load `advisor-test` and stay paused. Save as `quick-off`. Turn the mod **on**, wait 1 minute, save as
-   `quick-on`. Open no other screen in between. Before you save it, the mod's settings must show a
+   `quick-on`. Do not open another screen in between. Before you save it, the mod's settings must show a
    "Last write" from this minute: if not, the mod read nothing and this check proves nothing. Then:
 
    ```sh
@@ -102,7 +102,7 @@ from "Before you start" and paste the function `compare` from full check 2, and 
          councilors together are those in `pool_orgs`. If the list
          has none of a faction and its `pool_orgs` is in `unknown`, that is right too: ____
    - [ ] Contact another faction. Within some seconds `trade.offers` in `screen.dat` has the orgs, habs and projects of both
-         lists, and no other. Fold the orgs with their tab: they stay. Fold the resources: `resources` is null: ____
+         lists, and only those. Fold the orgs with their tab: they stay. Fold the resources: `resources` is null: ____
    - [ ] In the same window, compare two orgs with their tooltips. If Pegasus Extraction, Orpheus Group or Polyanthus Financial Group
          is there, keep a copy of `screen.dat`: the reason why it was refused is not known: ____
    - [ ] Put one resource of theirs on the table. `limits` has the most that the window lets you ask for: ____

@@ -1,10 +1,12 @@
 //! How a computer player prices a trade: a port of the game's `TradeAI`, version 1.0.65, read
 //! from the disassembly. Each function names its method.
 //!
-//! Three things there look like mistakes, and are kept because they decide the price: the last
-//! part of an amount is priced by the size of the next part (`GetTradeValue`), an amount added
-//! to a stock of 0 counts almost nothing (`GetResourceStorageModifier` divides by the stock),
-//! and a factor of 1.5 is worked out and not used (`GetTradeValue_Segment`).
+//! Three things there look like mistakes. They are kept because they decide the price:
+//!
+//! - The last part of an amount is priced by the size of the next part (`GetTradeValue`).
+//! - An amount added to a stock of 0 is worth close to 0, because `GetResourceStorageModifier`
+//!   divides by the stock.
+//! - A factor of 1.5 is worked out and not used (`GetTradeValue_Segment`).
 
 use crate::trade_window::{BOOST, COUNT, FISSILES, INFLUENCE, MONEY, OPERATIONS};
 
@@ -28,7 +30,7 @@ pub(super) const SPARE_A_DAY: [f64; COUNT] =
 
 /// `IsAgreementAcceptable`: what must be left of an income.
 pub(super) const INCOME_LEFT: f64 = 0.6;
-/// Likewise: more orgs than this above what they get.
+/// `IsAgreementAcceptable`: how many more orgs a side can give than it gets.
 pub(super) const MOST_ORGS_MORE: usize = 2;
 /// `GetCategoryScore`: how much more an org counts that is given away.
 pub(super) const OWN_ORG: f64 = 1.07;
@@ -48,7 +50,7 @@ pub(super) struct Appetite {
     pub human_life: f64,
     pub popularity: f64,
     pub earth_war: f64,
-    /// `TIFactionState.cynical`: of the ideology.
+    /// `TIFactionState.cynical`, which goes by the ideology.
     pub cynical: bool,
 }
 
@@ -64,11 +66,13 @@ pub(super) struct Side {
 }
 
 impl Side {
-    /// `stock`: not a number if it is hidden. It then does not count for the usual days, and what
-    /// an org brings of it has the usual need.
+    /// Builds a side.
     ///
-    /// `a_day`: what is spent, plus what comes in once, plus the costs in the income.
-    /// `boost_twice`: no space resource shrinks (`GetMiscResourceModifier`).
+    /// A hidden `stock` is not a number. It then does not count for the usual days, and what an org
+    /// brings of it has the usual need.
+    ///
+    /// `a_day` is what is spent, plus what comes in once, plus the costs in the income.
+    /// `boost_twice` is set if no space resource shrinks (`GetMiscResourceModifier`).
     pub fn new(
         stock: [f64; COUNT],
         a_day: [f64; COUNT],
@@ -79,8 +83,8 @@ impl Side {
         // `GetResourceTradeData`.
         let days: [f64; COUNT] =
             std::array::from_fn(|r| (stock[r] + SPARE[r]) / (a_day[r] + SPARE_A_DAY[r]));
-        // `GetResourceStorageModifier`: between the median and the average, without
-        // Boost and the two that the game shows late.
+        // `GetResourceStorageModifier` takes the usual days between the median and the average,
+        // without Boost and the two that the game shows late.
         let mut others: Vec<f64> = (0..COUNT)
             .filter(|r| *r != BOOST && *r <= FISSILES && !stock[*r].is_nan())
             .map(|r| days[r])
@@ -128,14 +132,15 @@ impl Side {
         self
     }
 
-    /// `GetResourceStorageModifier`: above 1 is short of it. `more` is on top of the stock.
+    /// `GetResourceStorageModifier`: how much a side needs a resource. Above 1, it is short of it.
+    /// `more` is on top of the stock.
     pub fn need(&self, r: usize, more: f64) -> f64 {
         let stock = self.stock[r];
         if stock.is_nan() {
             return 1.0;
         }
         let days = if more == 0.0 {
-            // 0 / 0 is no number there, which passes for "no data".
+            // In the game this is 0 / 0, which is not a number and passes for "no data".
             if stock == 0.0 {
                 return 1.0;
             }
@@ -151,7 +156,7 @@ impl Side {
         ((180.0 / days).powf(0.4) * (self.usual_days / days).powf(0.7)).powf(0.8)
     }
 
-    /// `GetTradeValue` of an amount that comes (above 0) or goes. `from`: on top of the stock.
+    /// `GetTradeValue` of an amount that comes (above 0) or goes. `from` is on top of the stock.
     pub fn value(&self, r: usize, amount: f64, from: f64) -> f64 {
         let stock = self.stock[r];
         let stock = if stock.is_nan() { SPARE[r] } else { stock };
@@ -216,7 +221,7 @@ impl Side {
 }
 
 impl Appetite {
-    /// For a whole 1 of a priority bonus, which are fractions such as 0.05.
+    /// The value of a whole 1 of a priority bonus. The bonuses are fractions such as 0.05.
     fn priority(&self, name: &str) -> f64 {
         match name {
             "Knowledge" | "Government" => 100.0 * self.science,
@@ -282,7 +287,7 @@ fn in_parts(stock: f64, amount: f64, price: impl Fn(f64) -> f64) -> f64 {
         }
     }
     if (amount - before).abs() > 0.001 {
-        // The size of the next part, and not of what is left: so the game has it.
+        // The game takes the size of the next part here, and not of what is left.
         total += part * price(before);
     }
     total
@@ -304,7 +309,7 @@ pub(super) fn their_part(theirs: f64, players: f64) -> Option<f64> {
     }
 }
 
-/// `GetDistrust`. `war`: from 0 to 1, how near they are to a war.
+/// `GetDistrust`. `war` says from 0 to 1 how near they are to a war.
 pub(super) fn distrust(distance: f64, war: f64, strongest: Strongest) -> f64 {
     let distrust = (1.0 + 0.1 * distance) * (1.0 + war / 2.0);
     match strongest {

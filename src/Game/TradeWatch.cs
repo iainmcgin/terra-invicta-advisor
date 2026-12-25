@@ -57,13 +57,13 @@ namespace TerraInvictaAdvisor
             public int Debits;
             public int Credits;
             public string[] Treaties;
-            public readonly KeptOrgs Orgs = new KeptOrgs(); // Of both sides.
+            public readonly KeptOrgs Orgs = new KeptOrgs(); // The orgs of both sides.
 
-            // Of the last pass.
+            // As the last pass saw it.
             public Deal Seen;
             public List<Thing> Things;
             public DateTime LastSeen;
-            public float Price; // 0: not the player's.
+            public float Price; // PrivateState.TradeMissionPrice. 0: the player paid none, as for another faction's offer.
             public List<double> Gains;
         }
 
@@ -84,7 +84,7 @@ namespace TerraInvictaAdvisor
             }
         }
 
-        // On each screen pass. Returns the trade to show, or null.
+        // Call on each screen pass. Returns the trade to show, or null.
         public Trade Look(TIFactionState player)
         {
             NotificationScreenController messages = NotificationScreenController.singleton;
@@ -277,7 +277,7 @@ namespace TerraInvictaAdvisor
             }
         }
 
-        // The same on both sides, so only the other faction's list is read.
+        // Both sides list the same treaties, so only the other faction's list is read.
         private static IEnumerable<OfferedItem> TreatiesIn(DiplomacyController window)
         {
             DiplomacyBankListItem treaty = window.aiBankTreatyItem;
@@ -295,7 +295,7 @@ namespace TerraInvictaAdvisor
         {
             Open closed = open;
             HasClosed = true;
-            open = null; // Whatever fails below, only once.
+            open = null; // Before anything can fail, so that no trade is judged twice.
             MadeTrade trade;
             try
             {
@@ -314,12 +314,8 @@ namespace TerraInvictaAdvisor
             TIFactionState other = GameStateManager.AllFactions().First(f => (int)f.ID == closed.FactionId);
             bool hasTable = tableIsLast && window != null && window.tradingFaction == other;
             Deal table = hasTable ? DealOn(window, other) : null;
-            // Also the rows that are off now: the trade itself takes off the orgs that it moves.
-            List<Thing> things = closed.Things.Where(t => !hasTable || t.Project == null)
-                .Concat(hasTable ? ThingsIn(window, true) : Enumerable.Empty<Thing>())
-                .GroupBy(t => t.Item.Kind + t.Item.Id + t.Item.Name + t.Given).Select(g => g.First())
-                .Where(t => t.HasMoved(player, other)).ToList();
-            string treaty = (table ?? closed.Seen).Treaty;
+            IEnumerable<Thing> candidates = hasTable ? WithTable(closed.Things, window) : closed.Things;
+            List<Thing> moved = WithoutRepeats(candidates).Where(t => t.HasMoved(player, other)).ToList();
             return new TradeEnd
             {
                 Seen = closed.Seen,
@@ -329,10 +325,29 @@ namespace TerraInvictaAdvisor
                 Price = closed.Price > 0 ? closed.Price : (double?)null,
                 GainsBefore = closed.Gains,
                 GainsAfter = GainsAt(player, closed.LastSeen),
-                Given = things.Where(t => t.Given).Select(t => t.Item).ToList(),
-                Received = things.Where(t => !t.Given).Select(t => t.Item).ToList(),
-                TreatyMade = treaty == null || closed.Treaties.Contains(treaty) ? (bool?)null : InForce(player, other).Contains(treaty),
+                Given = moved.Where(t => t.Given).Select(t => t.Item).ToList(),
+                Received = moved.Where(t => !t.Given).Select(t => t.Item).ToList(),
+                TreatyMade = IsTreatyMade(player, other, (table ?? closed.Seen).Treaty, closed.Treaties),
             };
+        }
+
+        // What the last pass saw and what the table has now. A project counts only if it is on the table now. An org
+        // or hab counts also if its row is switched off, because the trade itself switches off the orgs that it moves.
+        private static IEnumerable<Thing> WithTable(List<Thing> seen, DiplomacyController window)
+        {
+            return seen.Where(t => t.Project == null).Concat(ThingsIn(window, true));
+        }
+
+        private static IEnumerable<Thing> WithoutRepeats(IEnumerable<Thing> things)
+        {
+            return things.GroupBy(t => t.Item.Kind + t.Item.Id + t.Item.Name + t.Given).Select(g => g.First());
+        }
+
+        // Null: no treaty on the table, or it was in force before.
+        private static bool? IsTreatyMade(TIFactionState player, TIFactionState other, string treaty, string[] before)
+        {
+            if (treaty == null || before.Contains(treaty)) return null;
+            return InForce(player, other).Contains(treaty);
         }
 
         private static IEnumerable<Thing> ThingsIn(DiplomacyController window, bool alsoOff)

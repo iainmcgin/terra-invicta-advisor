@@ -1,6 +1,7 @@
 //! `search_log`: everything that is known to have happened in the campaign, by words, time,
 //! kind and nation.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::NaiveDate;
@@ -10,10 +11,10 @@ use serde_json::{Value, json};
 
 use crate::changes::About;
 use crate::contract::Snapshot;
-use crate::endings::{self, Ending, chance_in, target_in};
+use crate::endings::{self, Ending, Over, Results, chance_in, target_in};
 use crate::events;
 use crate::history::book::{Chronicle, MISSION, OTHER, Told, without_date};
-use crate::history::notes::Notes;
+use crate::history::notes::{Note, Notes};
 use crate::ledger::{self, Payment};
 use crate::mod_version;
 use crate::names::fold;
@@ -26,10 +27,11 @@ pub(crate) const DESCRIPTION: &str = "What happened, newest first, all that was 
     and before you advise on defence. Some news goes to every faction: read in `text` \
     whom it happened to. Do not guess a faction that it does not name. Only what your faction can see.";
 
-/// Entries that an answer lists, if nothing else is asked for, and at most.
+/// The entries that an answer lists if the call does not say how many.
 const LISTED: usize = 20;
+/// The most entries that a call can ask for.
 const MOST: usize = 60;
-/// Characters of JSON for them. With the rest, an answer stays under 8,000.
+/// The room for the entries, in characters of JSON. With the rest, an answer stays under 8,000.
 const ROOM: usize = 6600;
 const SHORT_REPORT: usize = 130;
 
@@ -86,7 +88,7 @@ pub(crate) fn schema() -> JsonObject {
 /// One thing that was found, whatever it comes from.
 struct Row {
     date: NaiveDate,
-    /// Among those of one day, the highest is the latest.
+    /// The place among the rows of one day: the highest is the latest.
     order: u64,
     kind: String,
     text: String,
@@ -100,7 +102,101 @@ struct Row {
     is_result: bool,
 }
 
-/// `notes`: with those that are closed.
+impl Row {
+    /// Creates a row that has only a text.
+    fn new(date: NaiveDate, order: u64, kind: &str, text: String) -> Self {
+        Self {
+            date,
+            order,
+            kind: kind.to_string(),
+            text,
+            report: None,
+            planned: None,
+            trade: None,
+            paid: None,
+            is_result: false,
+        }
+    }
+
+    /// Returns the row as an answer has it. `whole` keeps all of its report.
+    fn shown(&self, whole: bool) -> Value {
+        let mut shown = json!({ "date": self.date, "kind": self.kind, "text": self.text });
+        if let Some(planned) = self.planned.as_ref().filter(|_| self.kind != ASSIGNED) {
+            shown["planned"] = json!(planned);
+        }
+        if let Some(trade) = &self.trade {
+            shown["trade"] = json!(trade);
+        }
+        if let Some(paid) = &self.paid {
+            shown["paid_for_choices_that_day"] = json!(paid);
+        }
+        if let Some(report) = &self.report {
+            shown["report"] = match whole {
+                true => json!(report),
+                false => json!(in_a_line(report)),
+            };
+        }
+        shown
+    }
+}
+
+/// What a call asks for. `None`: any.
+struct Search<'a> {
+    from: Option<NaiveDate>,
+    to: Option<NaiveDate>,
+    kind: Option<String>,
+    nation: Option<About<'a>>,
+    words: Words,
+}
+
+impl<'a> Search<'a> {
+    fn of(s: &'a Snapshot, question: &Question) -> Result<Self, String> {
+        let from = date("from", question.from.as_deref())?;
+        let to = date("to", question.to.as_deref())?;
+        if let Some((from, to)) = from.zip(to).filter(|(from, to)| from > to) {
+            return Err(format!("`from`, {from}, is after `to`, {to}."));
+        }
+        let nation = question.nation.as_deref();
+        let nation = nation.map(|name| target::resolve_nation(s, name));
+        let nation = nation.transpose()?;
+        let nations: Vec<&str> = s.nations.iter().map(|n| n.name.as_str()).collect();
+        let kind = question.kind.as_deref();
+        Ok(Self {
+            from,
+            to,
+            kind: kind.map(|kind| fold(kind).replace(' ', "_")),
+            nation: nation.map(|nation| About::new(&nation.name, &nations)),
+            words: Words::of(question.containing.as_deref().unwrap_or_default(), &nations),
+        })
+    }
+
+    /// Returns whether a row is asked for, apart from the words.
+    fn includes(&self, row: &Row) -> bool {
+        let in_time = self.from.is_none_or(|from| row.date >= from)
+            && self.to.is_none_or(|to| row.date <= to);
+        let of_nation = |about: &About| {
+            let planned = row.planned.as_deref().unwrap_or_default();
+            about.is_in(&format!("{} {planned}", row.text))
+                || row.report.as_deref().is_some_and(|text| about.is_in(text))
+        };
+        let of_kind = match &self.kind {
+            Some(kind) => row.kind == *kind,
+            None => match row.kind.as_str() {
+                // The plan and its result are one line, unless the plans are asked for.
+                ASSIGNED => !row.is_result,
+                // One line for each day would hide the rest.
+                PAYMENT => !self.words.0.is_empty(),
+                _ => true,
+            },
+        };
+        in_time
+            && of_kind
+            && self.nation.as_ref().is_none_or(of_nation)
+            && (self.words.ask_for_phases() || !events::says_nothing(&row.text))
+    }
+}
+
+/// Answers a call. `notes` has also those that are closed.
 pub(crate) fn search_log(
     s: &Snapshot,
     given: &JsonObject,
@@ -108,40 +204,16 @@ pub(crate) fn search_log(
     notes: Result<&Notes, &String>,
 ) -> Result<Value, String> {
     let question = parse(given)?;
-    let from = date("from", question.from.as_deref())?;
-    let to = date("to", question.to.as_deref())?;
-    if let Some((from, to)) = from.zip(to).filter(|(from, to)| from > to) {
-        return Err(format!("`from`, {from}, is after `to`, {to}."));
-    }
-    let nation = question
-        .nation
-        .as_deref()
-        .map(|name| target::resolve_nation(s, name));
-    let nation = nation.transpose()?.map(|nation| nation.name.clone());
-    let nations: Vec<&str> = s.nations.iter().map(|n| n.name.as_str()).collect();
-    let about = nation.as_ref().map(|name| About::new(name, &nations));
+    let search = Search::of(s, &question)?;
     let rows = rows(s, chronicle, notes.ok());
     let not_searched = not_searched(s, chronicle, notes);
-
-    let kind = question
-        .kind
-        .as_deref()
-        .map(|kind| fold(kind).replace(' ', "_"));
-    let kinds: BTreeMap<&str, usize> = rows.iter().fold(BTreeMap::new(), |mut all, row| {
-        *all.entry(row.kind.as_str()).or_default() += 1;
-        all
-    });
-    if let Some(kind) = kind.as_deref()
-        && !kinds.contains_key(kind)
+    if let Some(kind) = search.kind.as_deref()
+        && !rows.iter().any(|row| row.kind == kind)
     {
-        let all: Vec<_> = kinds
-            .iter()
-            .map(|(kind, n)| format!("{kind} ({n})"))
-            .collect();
         let mut answer = json!({
             "entries": [],
             "found": 0,
-            "kinds": format!("There is nothing of kind \"{kind}\". There are: {}.", all.join(", ")),
+            "kinds": format!("There is nothing of kind \"{kind}\". There are: {}.", kinds(&rows)),
             "known": known(chronicle, &rows),
         });
         if !not_searched.is_empty() {
@@ -149,42 +221,17 @@ pub(crate) fn search_log(
         }
         return Ok(answer);
     }
-    let words = Words::of(question.containing.as_deref().unwrap_or_default(), &nations);
-    let asks_for_phases = words
-        .0
-        .iter()
-        .any(|word| word.names.iter().any(|w| w == "assign"));
-    let mut missing: Vec<bool> = vec![true; words.0.len()];
-    let found: Vec<&Row> = rows
-        .iter()
-        .filter(|row| {
-            let has = words.in_row(row);
-            for (missing, has) in missing.iter_mut().zip(&has) {
-                *missing &= !has;
-            }
-            let in_time =
-                from.is_none_or(|from| row.date >= from) && to.is_none_or(|to| row.date <= to);
-            let text = || {
-                format!(
-                    "{} {}",
-                    row.text,
-                    row.planned.as_deref().unwrap_or_default()
-                )
-            };
-            let of_nation = |about: &About| {
-                about.is_in(&text()) || row.report.as_deref().is_some_and(|text| about.is_in(text))
-            };
-            has.iter().all(|has| *has)
-                && in_time
-                && kind.as_deref().is_none_or(|kind| row.kind == kind)
-                && about.as_ref().is_none_or(of_nation)
-                // The plan and its result are one line, unless the plans are asked for.
-                && (kind.is_some() || row.kind != ASSIGNED || !row.is_result)
-                // One line for each day would hide the rest.
-                && (kind.is_some() || row.kind != PAYMENT || !words.0.is_empty())
-                && (asks_for_phases || !events::says_nothing(&row.text))
-        })
-        .collect();
+    let mut is_nowhere: Vec<bool> = vec![true; search.words.0.len()];
+    let mut found: Vec<&Row> = Vec::new();
+    for row in &rows {
+        let has = search.words.in_row(row);
+        for (is_nowhere, has) in is_nowhere.iter_mut().zip(&has) {
+            *is_nowhere &= !has;
+        }
+        if has.iter().all(|has| *has) && search.includes(row) {
+            found.push(row);
+        }
+    }
 
     let limit = question
         .limit
@@ -192,49 +239,12 @@ pub(crate) fn search_log(
     let offset = question.offset.unwrap_or(0).min(found.len() as u64) as usize;
     let page = &found[offset..];
     let page = &page[..page.len().min(limit)];
-    let shown = |row: &Row, whole: bool| {
-        let mut shown = json!({ "date": row.date, "kind": row.kind, "text": row.text });
-        if let Some(planned) = row.planned.as_ref().filter(|_| row.kind != ASSIGNED) {
-            shown["planned"] = json!(planned);
-        }
-        if let Some(trade) = &row.trade {
-            shown["trade"] = json!(trade);
-        }
-        if let Some(paid) = &row.paid {
-            shown["paid_for_choices_that_day"] = json!(paid);
-        }
-        if let Some(report) = &row.report {
-            shown["report"] = match whole {
-                true => json!(report),
-                false => json!(in_a_line(report)),
-            };
-        }
-        shown
-    };
-    let length = |row: &Value| row.to_string().chars().count() + 1;
-    let whole: Vec<Value> = page.iter().map(|row| shown(row, true)).collect();
-    let all_whole = whole.iter().map(length).sum::<usize>() <= ROOM;
-    let mut left = ROOM;
-    let rows_shown = whole
-        .into_iter()
-        .zip(page)
-        .map(|(whole, row)| match all_whole {
-            true => whole,
-            false => shown(row, false),
-        });
-    let shown: Vec<Value> = rows_shown
-        .take_while(|row| {
-            let fits = length(row) <= left;
-            left = left.saturating_sub(length(row));
-            fits
-        })
-        .collect();
+    let (shown, all_whole) = what_fits(page);
 
     let mut answer = json!({
         "found": found.len(),
         "known": known(chronicle, &rows),
     });
-    let mut notes_on_it = Vec::new();
     let end = offset + shown.len();
     if end < found.len() {
         answer["not_listed"] = json!(format!(
@@ -242,37 +252,17 @@ pub(crate) fn search_log(
             found.len() - end
         ));
     }
-    let listed = &page[..shown.len()];
-    let is_cut = |row: &&Row| row.report.as_ref().is_some_and(|r| in_a_line(r) != *r);
-    let cut_reports = !all_whole && listed.iter().any(is_cut);
-    if listed
-        .iter()
-        .any(|row| row.is_result && row.report.is_none() && row.kind != ASSIGNED)
-    {
-        notes_on_it.push(NO_REPORT.to_string());
-    }
-    if cut_reports {
-        notes_on_it.push(
-            "Reports are cut. Ask for fewer entries (`limit`, `offset`) to have them whole.".into(),
-        );
-    }
-    let nowhere = words
-        .0
-        .iter()
-        .zip(&missing)
-        .filter(|(_, missing)| **missing);
-    let nowhere: Vec<_> = nowhere
+    let mut notes_on_it = about_reports(&page[..shown.len()], all_whole);
+    let words = search.words.0.iter().zip(&is_nowhere);
+    let nowhere: Vec<String> = words
+        .filter(|(_, is_nowhere)| **is_nowhere)
         .map(|(word, _)| format!("\"{}\"", word.asked))
         .collect();
     if found.is_empty() && !nowhere.is_empty() {
         notes_on_it.push(format!("Nothing at any time has {}.", nowhere.join(" or ")));
     }
-    if kind.is_some()
-        && chronicle
-            .entries
-            .iter()
-            .any(|told| told.id == 0 && told.kind == OTHER)
-    {
+    let is_of_older_version = |told: &Told| told.id == 0 && told.kind == OTHER;
+    if search.kind.is_some() && chronicle.entries.iter().any(is_of_older_version) {
         notes_on_it.push(
             "Lines that older versions recorded have no kind, except mission results: they are \
              `other`. Search those by words."
@@ -287,7 +277,52 @@ pub(crate) fn search_log(
     Ok(answer)
 }
 
-/// What could not be read, so that nothing found does not mean that nothing happened.
+/// Counts the rows of each kind, such as "mission (12), purge (3)".
+fn kinds(rows: &[Row]) -> String {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for row in rows {
+        *counts.entry(&row.kind).or_default() += 1;
+    }
+    let counts = counts.iter().map(|(kind, n)| format!("{kind} ({n})"));
+    counts.collect::<Vec<_>>().join(", ")
+}
+
+/// Returns the first of `page` that fit in `ROOM`, and whether their reports are whole. Either all
+/// reports are cut or none.
+fn what_fits(page: &[&Row]) -> (Vec<Value>, bool) {
+    let length = |row: &Value| row.to_string().chars().count() + 1;
+    let whole: Vec<Value> = page.iter().map(|row| row.shown(true)).collect();
+    if whole.iter().map(length).sum::<usize>() <= ROOM {
+        return (whole, true);
+    }
+    let mut left = ROOM;
+    let cut = page.iter().map(|row| row.shown(false));
+    let fitting = cut.take_while(|row| {
+        let length = length(row);
+        let fits = length <= left;
+        left = left.saturating_sub(length);
+        fits
+    });
+    (fitting.collect(), false)
+}
+
+/// Returns what a reader must know of the reports of the rows that are listed.
+fn about_reports(listed: &[&Row], all_whole: bool) -> Vec<String> {
+    let mut notes = Vec::new();
+    let has_no_report = |row: &&Row| row.is_result && row.report.is_none() && row.kind != ASSIGNED;
+    if listed.iter().any(has_no_report) {
+        notes.push(NO_REPORT.to_string());
+    }
+    let is_cut = |row: &&Row| row.report.as_ref().is_some_and(|r| in_a_line(r) != *r);
+    if !all_whole && listed.iter().any(is_cut) {
+        notes.push(
+            "Reports are cut. Ask for fewer entries (`limit`, `offset`) to have them whole.".into(),
+        );
+    }
+    notes
+}
+
+/// Returns what could not be read, so that an empty result is not taken for "it did not happen".
 fn not_searched(
     s: &Snapshot,
     chronicle: &Chronicle,
@@ -339,136 +374,137 @@ fn date(name: &str, given: Option<&str>) -> Result<Option<NaiveDate>, String> {
     given.map(parse).transpose()
 }
 
-/// Everything, newest first.
+/// Returns a row for everything, newest first.
 fn rows(s: &Snapshot, chronicle: &Chronicle, notes: Option<&Notes>) -> Vec<Row> {
-    let days: Vec<NaiveDate> = chronicle.phases.iter().map(|phase| phase.date).collect();
-    let results = endings::Results::of(chronicle);
-    let overs: Vec<_> = days.iter().map(|day| results.of_phase(s, *day)).collect();
-    // The plan of each result, by where the result is.
-    let mut plans: HashMap<*const Told, &Ending> = HashMap::new();
-    let mut rows = Vec::new();
-    for over in &overs {
-        for ending in over
-            .endings
+    let results = Results::of(chronicle);
+    let phases = chronicle.phases.iter();
+    let phases: Vec<Over> = phases
+        .map(|phase| results.of_phase(s, phase.date))
+        .collect();
+    let mut rows = assigned(&phases);
+    rows.extend(told(s, chronicle, &results, &phases));
+    rows.extend(payments(chronicle));
+    rows.extend(seen(chronicle));
+    rows.extend(
+        notes
             .iter()
-            .filter(|ending| ending.planned.is_some())
-        {
-            if let Some(told) = ending.result {
-                plans.insert(std::ptr::from_ref(told), ending);
-            }
+            .flat_map(|notes| &notes.notes)
+            .flat_map(versions),
+    );
+    rows.sort_by_key(|row| Reverse((row.date, row.order)));
+    rows
+}
+
+/// Returns the missions of the player in each phase.
+fn assigned(phases: &[Over]) -> Vec<Row> {
+    let mut rows = Vec::new();
+    for phase in phases {
+        for ending in phase.endings.iter().filter(|e| e.planned.is_some()) {
+            let text = ending.text(phase.running);
             rows.push(Row {
-                date: over.date,
-                order: 0,
-                kind: ASSIGNED.to_string(),
-                text: ending.text(over.running),
-                report: None,
-                planned: None,
-                paid: None,
-                trade: None,
                 is_result: ending.result.is_some(),
+                ..Row::new(phase.date, 0, ASSIGNED, text)
             });
         }
     }
-    for told in &chronicle.entries {
-        let plan = plans.get(&std::ptr::from_ref(told));
-        let planned = plan.and_then(|ending| {
-            let target = ending.planned?.target.clone();
-            let parts = [target.unwrap_or_default(), ending.price()];
-            let parts: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
-            (!parts.is_empty()).then(|| parts.join(", "))
-        });
-        rows.push(Row {
-            date: told.date,
-            order: told.id + 1,
-            kind: told.kind.clone(),
-            text: match &told.trade {
-                Some(trade) => trade.text(),
-                None => told.line().to_string(),
-            },
-            // Some reports only repeat the line.
-            report: told
-                .report
-                .clone()
-                .filter(|report| without_date(report) != told.line()),
-            planned,
+    rows
+}
+
+/// Returns what the game's logs say, with the plan beside the result of a mission.
+fn told(s: &Snapshot, chronicle: &Chronicle, results: &Results, phases: &[Over]) -> Vec<Row> {
+    // The key is the address of the result.
+    let mut plans: HashMap<*const Told, &Ending> = HashMap::new();
+    for ending in phases.iter().flat_map(|phase| &phase.endings) {
+        if let (Some(_), Some(told)) = (ending.planned, ending.result) {
+            plans.insert(std::ptr::from_ref(told), ending);
+        }
+    }
+    let planned = |told: &Told| {
+        let ending = plans.get(&std::ptr::from_ref(told))?;
+        let target = ending.planned?.target.clone();
+        let parts = [target.unwrap_or_default(), ending.price()];
+        let parts: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+        (!parts.is_empty()).then(|| parts.join(", "))
+    };
+    let paid = |told: &Told| {
+        if told.kind != CHOICE {
+            return None;
+        }
+        let paid = ledger::on(&chronicle.payments, told.date, ledger::EVENT_CHOICE);
+        Some(ledger::in_words(paid)).filter(|paid| !paid.is_empty())
+    };
+    let row = |told: &Told| {
+        let text = match &told.trade {
+            Some(trade) => trade.text(),
+            None => told.line().to_string(),
+        };
+        // Some reports only repeat the line.
+        let report = told.report.as_ref();
+        let report = report.filter(|report| without_date(report) != told.line());
+        Row {
+            report: report.cloned(),
+            planned: planned(told),
             trade: results.trade(s, told),
-            paid: (told.kind == CHOICE)
-                .then(|| ledger::on(&chronicle.payments, told.date, ledger::EVENT_CHOICE))
-                .map(ledger::in_words)
-                .filter(|paid| !paid.is_empty()),
+            paid: paid(told),
             is_result: told.kind == MISSION && endings::outcome_in(&told.text).is_some(),
-        });
-    }
+            ..Row::new(told.date, told.id + 1, &told.kind, text)
+        }
+    };
+    chronicle.entries.iter().map(row).collect()
+}
+
+/// Returns a row for each day and reason.
+fn payments(chronicle: &Chronicle) -> Vec<Row> {
     let mut days: BTreeMap<(NaiveDate, &str), Vec<&Payment>> = BTreeMap::new();
-    for row in &chronicle.payments {
-        days.entry((row.date, &row.reason)).or_default().push(row);
+    for payment in &chronicle.payments {
+        let of_day = days.entry((payment.date, &payment.reason));
+        of_day.or_default().push(payment);
     }
-    for ((date, reason), of_day) in days {
-        rows.push(Row {
-            date,
-            order: 0,
-            kind: PAYMENT.to_string(),
-            text: format!(
-                "{}: {}",
-                ledger::spaced(reason),
-                ledger::in_words(of_day.into_iter())
-            ),
-            report: None,
-            planned: None,
-            paid: None,
-            trade: None,
-            is_result: false,
-        });
-    }
+    let row = |((date, reason), of_day): ((NaiveDate, &str), Vec<&Payment>)| {
+        let sums = ledger::in_words(of_day.into_iter());
+        let text = format!("{}: {sums}", ledger::spaced(reason));
+        Row::new(date, 0, PAYMENT, text)
+    };
+    days.into_iter().map(row).collect()
+}
+
+/// Returns what was different in the player's own things.
+fn seen(chronicle: &Chronicle) -> Vec<Row> {
+    let mut rows = Vec::new();
     for seen in &chronicle.seen {
         let since = seen
             .from
             .map_or(String::new(), |from| format!("Since {from}: "));
-        rows.extend(seen.changes.iter().map(|change| Row {
-            date: seen.date,
-            order: u64::MAX,
-            kind: SEEN.to_string(),
-            text: format!("{since}{change}"),
-            report: None,
-            planned: None,
-            paid: None,
-            trade: None,
-            is_result: false,
-        }));
+        let row = |change| Row::new(seen.date, u64::MAX, SEEN, format!("{since}{change}"));
+        rows.extend(seen.changes.iter().map(row));
     }
-    for note in notes.iter().flat_map(|notes| &notes.notes) {
-        let mut before = "";
-        for version in &note.versions {
-            let mut text = format!("Note {}, {}: ", note.number, version.state);
-            // Only what is new in a later version.
-            if version.text == before {
-                text.push_str("the same text.");
-            } else {
-                text.push_str(&version.text);
-            }
-            if let Some(revisit) = &version.revisit {
-                text.push_str(&format!(" (look again: {revisit})"));
-            }
-            before = &version.text;
-            rows.push(Row {
-                date: version.on,
-                // After what the game told that day, and the newer note later.
-                order: u64::MAX / 2 + note.number,
-                kind: note.kind.name().to_string(),
-                text,
-                report: None,
-                planned: None,
-                paid: None,
-                trade: None,
-                is_result: false,
-            });
-        }
-    }
-    rows.sort_by_key(|row| std::cmp::Reverse((row.date, row.order)));
     rows
 }
 
-/// From when on the log is known, and which times have gaps.
+/// Returns a row for each version of a note.
+fn versions(note: &Note) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut before = "";
+    for version in &note.versions {
+        let mut text = format!("Note {}, {}: ", note.number, version.state);
+        // A later version is listed only with what is new in it.
+        if version.text == before {
+            text.push_str("the same text.");
+        } else {
+            text.push_str(&version.text);
+        }
+        if let Some(revisit) = &version.revisit {
+            text.push_str(&format!(" (look again: {revisit})"));
+        }
+        before = &version.text;
+        // A note comes after what the game told that day, and the newer note later.
+        let order = u64::MAX / 2 + note.number;
+        rows.push(Row::new(version.on, order, note.kind.name(), text));
+    }
+    rows
+}
+
+/// Says from when on the log is known, and which times have gaps.
 fn known(chronicle: &Chronicle, rows: &[Row]) -> String {
     let oldest = rows.last().map(|row| row.date);
     let mut text = match (chronicle.recorded_from, oldest) {
@@ -504,7 +540,7 @@ fn known(chronicle: &Chronicle, rows: &[Row]) -> String {
     text
 }
 
-/// The start of a report, and its target, chance and roll wherever they are.
+/// Returns the start of a report, and its target, chance and roll wherever they are.
 fn in_a_line(report: &str) -> String {
     if report.chars().count() <= SHORT_REPORT + 40 {
         return report.to_string();
@@ -566,7 +602,14 @@ impl Words {
         Self(words.filter(|word| !word.names.contains("")).collect())
     }
 
-    /// Which of them the row has, each at the start of a word.
+    /// Returns whether a word asks for the start and the end of a phase, which are listed only
+    /// then.
+    fn ask_for_phases(&self) -> bool {
+        let mut names = self.0.iter().flat_map(|word| &word.names);
+        names.any(|name| name == "assign")
+    }
+
+    /// Returns which of the words the row has, each at the start of a word.
     fn in_row(&self, row: &Row) -> Vec<bool> {
         let parts = [
             &row.kind.replace('_', " "),

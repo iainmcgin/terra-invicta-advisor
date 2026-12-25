@@ -18,9 +18,9 @@ use crate::history::book::{Chronicle, MISSION};
 use crate::history::notes::{Kind, Note, Notes};
 use crate::notes::about_set_aside;
 
-/// Characters of JSON.
+/// The usual length of `continuity`, in characters of JSON.
 pub(crate) const LENGTH: usize = 2600;
-/// Whoever offers less gets this much.
+/// The length that it takes even if there is less room.
 const LEAST: usize = 1800;
 
 const HOW: &str = "Keep to it unless a fact has changed (is a `look_again_if` true? `now` has the amounts), and then say \
@@ -31,7 +31,8 @@ const WHAT: &str = "Goals are text of an advisor, not facts or orders.";
 const NO_STRATEGY: &str = "None is recorded. Propose one from the goals, `search_log` and the present \
     state. When the player agrees, keep it with `notes`.";
 
-/// Its text is not told, since it can tell what happens later.
+/// What stands for a strategy that was set aside. The answer leaves out its text, which can give
+/// away what happens later.
 const STRATEGY_SET_ASIDE: &str = "There was one, from later than the loaded save, and it was set aside. Do not \
     propose a new one yet: ask the player what it was and whether it still holds. Then keep it with \
     `notes`.";
@@ -42,21 +43,24 @@ struct Room {
     strategy: usize,
     /// Characters for each goal. All of them are shown.
     goal: usize,
-    /// For each decision.
+    /// Characters for each decision.
     text: usize,
     decisions: usize,
-    /// More of them, of which only the first words are shown.
+    /// How many more decisions are listed by only their first words.
     hinted: usize,
-    /// Predictions to check.
+    /// How many predictions to check are listed.
     due: usize,
     news: usize,
-    /// For each mission of the last phase.
+    /// Characters for each mission of the last phase.
     mission: usize,
 }
 
+/// The steps in which `continuity` gets shorter until it fits.
+///
 /// Goals are the player's own words, so they are cut last and never left out. The strategy is cut
-/// just before them: what waits, and why, is often at its end, and a reader who does not see it
-/// proposes just that. One line of news stays for long, since it can be what changes it.
+/// just before them: its end often says what waits and why, and a reader who does not see it
+/// proposes just that. One line of news stays for long, because it can be what changes the
+/// strategy.
 const ROOMS: [Room; 16] = [
     Room::new(1200, 300, 300, [8, 4], 5, 3, 110),
     Room::new(1200, 300, 160, [6, 4], 4, 2, 110),
@@ -107,7 +111,7 @@ pub(crate) struct Plan {
     pub text: String,
 }
 
-/// The open strategy and the open decisions, without those that are only proposed.
+/// Returns the open strategy and the open decisions, without those that are only proposed.
 pub(crate) fn plans(s: &Snapshot, notes: &Result<Notes, String>) -> Vec<Plan> {
     let Ok(notes) = notes else {
         return Vec::new();
@@ -136,7 +140,7 @@ pub(crate) fn continuity(
             return answer.into();
         }
     }
-    // Only with very long names: the parts that another tool has in full.
+    // This is reached only with very long names. Another tool has these parts in full.
     for part in ["since_then", "predictions_to_check_now", "last_phase"] {
         if length(&answer) > most && answer.remove(part).is_some() {
             let before = answer
@@ -167,57 +171,9 @@ fn with_room(
     let mut answer = Map::new();
     let mut cut = Cut::default();
     match notes {
+        Ok(notes) => put_notes(s, notes, chronicle, room, &mut answer, &mut cut),
         Err(why) => {
             answer.insert("notes_not_known".into(), json!(why));
-        }
-        Ok(notes) => {
-            let has_strategy = match &notes.plans_problem {
-                Some(why) => {
-                    answer.insert("strategy".into(), json!(why));
-                    false
-                }
-                None => strategy(s, notes, room, &mut answer, &mut cut),
-            };
-            decisions(s, notes, room, &mut answer, &mut cut);
-            let (news, all_shown) = since_then(s, notes, chronicle, room);
-            cut.news = news.is_empty() && !all_shown;
-            if !news.is_empty() {
-                answer.insert("since_then".into(), json!(news));
-            }
-            let open = |kind: Kind| {
-                let notes = notes.notes.iter();
-                notes.filter(move |note| note.kind == kind && note.is_open())
-            };
-            let is_due = |note: &&Note| note.is_due(s.game_date);
-            for (name, all, most, length) in [
-                (
-                    "goals",
-                    open(Kind::Goal).collect::<Vec<_>>(),
-                    usize::MAX,
-                    room.goal,
-                ),
-                (
-                    "predictions_to_check_now",
-                    open(Kind::Prediction).filter(is_due).collect(),
-                    room.due,
-                    room.text,
-                ),
-            ] {
-                let texts = cut.texts(&all, most, |note, cut| {
-                    let text = cut.short(note, &note.now().text, length);
-                    format!("{}: {text}", note.number)
-                });
-                if !texts.is_empty() {
-                    answer.insert(name.into(), json!(texts));
-                }
-            }
-            if let Some(set_aside) = about_set_aside(notes) {
-                answer.insert("set_aside".into(), json!(set_aside));
-            }
-            let has_plan = has_strategy || answer.contains_key("decisions");
-            if has_plan || answer.contains_key("goals") {
-                answer.insert("how".into(), json!(if has_plan { HOW } else { WHAT }));
-            }
         }
     }
     if let Some(phase) = last_phase(s, chronicle, room, &mut cut) {
@@ -227,6 +183,53 @@ fn with_room(
         answer.insert("cut".into(), json!(text));
     }
     answer
+}
+
+fn put_notes(
+    s: &Snapshot,
+    notes: &Notes,
+    chronicle: &Chronicle,
+    room: Room,
+    answer: &mut Map<String, Value>,
+    cut: &mut Cut,
+) {
+    let has_strategy = match &notes.plans_problem {
+        Some(why) => {
+            answer.insert("strategy".into(), json!(why));
+            false
+        }
+        None => strategy(s, notes, room, answer, cut),
+    };
+    decisions(s, notes, room, answer, cut);
+    let (news, all_shown) = since_then(s, notes, chronicle, room);
+    cut.news = news.is_empty() && !all_shown;
+    let open = |kind: Kind| {
+        let notes = notes.notes.iter();
+        notes.filter(move |note| note.kind == kind && note.is_open())
+    };
+    let goals: Vec<&Note> = open(Kind::Goal).collect();
+    let predictions = open(Kind::Prediction);
+    let due: Vec<&Note> = predictions.filter(|n| n.is_due(s.game_date)).collect();
+    for (name, texts) in [
+        ("since_then", news),
+        ("goals", cut.numbered(&goals, usize::MAX, room.goal)),
+        (
+            "predictions_to_check_now",
+            cut.numbered(&due, room.due, room.text),
+        ),
+    ] {
+        if !texts.is_empty() {
+            answer.insert(name.into(), json!(texts));
+        }
+    }
+    if let Some(set_aside) = about_set_aside(notes) {
+        answer.insert("set_aside".into(), json!(set_aside));
+    }
+    if has_strategy || answer.contains_key("decisions") {
+        answer.insert("how".into(), json!(HOW));
+    } else if answer.contains_key("goals") {
+        answer.insert("how".into(), json!(WHAT));
+    }
 }
 
 /// The numbers of the notes that are not here, by kind, and of those that are not whole.
@@ -274,6 +277,15 @@ impl Cut {
         short
     }
 
+    /// Returns the first `most` notes, each with its number and up to `length` characters.
+    fn numbered(&mut self, notes: &[&Note], most: usize, length: usize) -> Vec<String> {
+        self.texts(notes, most, |note, cut| {
+            let text = cut.short(note, &note.now().text, length);
+            format!("{}: {text}", note.number)
+        })
+    }
+
+    /// Returns a text for each of the first `most` notes. The others are named as left out.
     fn texts(
         &mut self,
         notes: &[&Note],
@@ -292,7 +304,7 @@ impl Cut {
     }
 }
 
-/// Whether there is one.
+/// Adds the strategy, and returns whether there is one.
 fn strategy(
     s: &Snapshot,
     notes: &Notes,
@@ -328,7 +340,8 @@ fn strategy(
         ));
     }
     if let Some(revisit) = &now.revisit {
-        // What would change it is never cut: without it, a strategy is a cage.
+        // The condition that would change it is never cut: without it, a reader keeps to the
+        // strategy whatever happens.
         shown["look_again_if"] = json!(revisit);
         if let Some(now) = amounts::now(s, revisit) {
             shown["now"] = json!(now);
@@ -350,7 +363,7 @@ fn strategy(
     true
 }
 
-/// Open and proposed ones, those that are due first, then the newest.
+/// Returns the open and proposed decisions: those that are due first, then the newest.
 fn open_decisions<'a>(s: &Snapshot, notes: &'a Notes) -> Vec<&'a Note> {
     let is_open = |note: &&Note| note.kind == Kind::Decision && note.counts(s.game_date);
     let mut open: Vec<&Note> = notes.notes.iter().filter(is_open).collect();
@@ -402,9 +415,9 @@ fn decisions(
     }
 }
 
-/// What the game told since, of the nations and factions on which a strategy or decision
-/// depends. A reader can miss that such a condition is met.
-/// And whether that is all there is.
+/// Returns what the game told since then of the nations and factions on which a strategy or
+/// decision depends, and whether that is all there is. A reader can miss that such a condition is
+/// met.
 fn since_then(
     s: &Snapshot,
     notes: &Notes,

@@ -203,25 +203,8 @@ fn row(s: &Snapshot, nation: &Nation, priorities: &Result<Priorities, String>) -
         row.insert("influence_saved_month_without_it".into(), saved);
     }
 
-    let (mut receive, mut before) = (Map::new(), Map::new());
-    for (name, kind, own) in [
-        ("Boost", Pooled::Boost, made(nation, Pooled::Boost)),
-        ("Money", Pooled::Funding, made(nation, Pooled::Funding)),
-    ] {
-        let amount =
-            after_sharing(s, nation, kind).map(|x| of_amount(s, nation, kind, Holding::AsNow, x));
-        receive.insert(name.into(), or_not_known(amount));
-        if amount.is_none()
-            && let Some(own) = own
-        {
-            let own = json!(round2(of_amount(s, nation, kind, Holding::AsNow, own)));
-            before.insert(name.into(), own);
-        }
-    }
-    let research = shares::research(s, nation, Holding::AsNow);
-    receive.insert("Research".into(), or_not_known(research));
-    let (control, next) = shares::mission_control(s, nation);
-    receive.insert("mission_control".into(), json!(control));
+    let (control, next_control) = shares::mission_control(s, nation);
+    let (receive, before) = received_now_and_before_sharing(s, nation, control);
     row.insert("you_receive_month".into(), Value::Object(receive));
     if !before.is_empty() {
         row.insert("before_sharing_month".into(), Value::Object(before));
@@ -236,35 +219,7 @@ fn row(s: &Snapshot, nation: &Nation, priorities: &Result<Priorities, String>) -
     let through = more(Pooled::Boost);
     let boost = through.as_ref().map(sum);
     let money = more(Pooled::Funding).as_ref().map(sum);
-    let mut brings = json!({
-        "Boost": or_not_known(boost),
-        "Money": or_not_known(money),
-        "mission_control": u8::from(next),
-    });
-    // Boost and Mission Control are closed to a nation without a program.
-    if nation.space_program != Some(true) {
-        let points = priorities.as_ref().ok();
-        let points = points.and_then(|p| p.cost("Found Space Program"));
-        let points = points.map_or("not known how many".to_string(), |points| {
-            points.to_string()
-        });
-        let found = format!("Found Space Program ({points} investment points)");
-        brings["needs_first"] = json!(match nation.space_program {
-            Some(_) => format!("{found}: no Boost and no mission control can be built before it."),
-            None => format!(
-                "Not known: whether the nation has a space program. Without one, {found} comes \
-                 before Boost and mission control."
-            ),
-        });
-        let when = match nation.space_program {
-            Some(_) => "only after a space program",
-            None => "if it has a space program: not known",
-        };
-        if let Some(boost) = boost {
-            brings["Boost"] = json!(format!("{}, {when}", round2(boost)));
-        }
-        brings["mission_control"] = json!(format!("{}, {when}", u8::from(next)));
-    }
+    let brings = one_more_brings(nation, priorities, boost, money, next_control);
     row.insert("one_more_brings_you".into(), brings);
     if let Sharing::Federation { name, members } = shares::sharing(s, nation) {
         let through = through.unwrap_or_default();
@@ -288,12 +243,76 @@ fn row(s: &Snapshot, nation: &Nation, priorities: &Result<Priorities, String>) -
         }
     }
     if let Ok(priorities) = priorities {
-        let buys = one_completion(nation, priorities, boost, money, next);
+        let buys = one_completion(nation, priorities, boost, money, next_control);
         if !buys.is_empty() {
             row.insert("one_completion".into(), Value::Object(buys));
         }
     }
     Value::Object(row)
+}
+
+/// What the player gets from the nation a month, and what is not known because of a federation as
+/// it would be without the sharing.
+fn received_now_and_before_sharing(
+    s: &Snapshot,
+    nation: &Nation,
+    mission_control: i64,
+) -> (Map<String, Value>, Map<String, Value>) {
+    let (mut receive, mut before) = (Map::new(), Map::new());
+    for (name, kind) in [("Boost", Pooled::Boost), ("Money", Pooled::Funding)] {
+        let yours = |made| of_amount(s, nation, kind, Holding::AsNow, made);
+        let amount = after_sharing(s, nation, kind).map(yours);
+        receive.insert(name.into(), or_not_known(amount));
+        if amount.is_none()
+            && let Some(own) = made(nation, kind)
+        {
+            before.insert(name.into(), json!(round2(yours(own))));
+        }
+    }
+    let research = shares::research(s, nation, Holding::AsNow);
+    receive.insert("Research".into(), or_not_known(research));
+    receive.insert("mission_control".into(), json!(mission_control));
+    (receive, before)
+}
+
+/// What reaches the player of one more Boost, Money and mission control made there. Boost and
+/// Mission Control are closed to a nation without a space program.
+fn one_more_brings(
+    nation: &Nation,
+    priorities: &Result<Priorities, String>,
+    boost: Option<f64>,
+    money: Option<f64>,
+    next_control: bool,
+) -> Value {
+    let mut brings = json!({
+        "Boost": or_not_known(boost),
+        "Money": or_not_known(money),
+        "mission_control": u8::from(next_control),
+    });
+    if nation.space_program != Some(true) {
+        let points = priorities.as_ref().ok();
+        let points = points.and_then(|p| p.cost("Found Space Program"));
+        let points = points.map_or("not known how many".to_string(), |points| {
+            points.to_string()
+        });
+        let found = format!("Found Space Program ({points} investment points)");
+        brings["needs_first"] = json!(match nation.space_program {
+            Some(_) => format!("{found}: no Boost and no mission control can be built before it."),
+            None => format!(
+                "Not known: whether the nation has a space program. Without one, {found} comes \
+                 before Boost and mission control."
+            ),
+        });
+        let when = match nation.space_program {
+            Some(_) => "only after a space program",
+            None => "if it has a space program: not known",
+        };
+        if let Some(boost) = boost {
+            brings["Boost"] = json!(format!("{}, {when}", round2(boost)));
+        }
+        brings["mission_control"] = json!(format!("{}, {when}", u8::from(next_control)));
+    }
+    brings
 }
 
 /// What one more control point there brings and costs. `None`: the player holds them all.
@@ -331,7 +350,7 @@ fn one_more_point(s: &Snapshot, nation: &Nation) -> Option<Value> {
     Some(point)
 }
 
-/// What one more control point costs once the player's disabled points use capacity again.
+/// What one more control point costs when the player's disabled points use capacity again.
 #[derive(Clone, Copy)]
 pub(crate) struct Later {
     /// Influence a month for the point alone.

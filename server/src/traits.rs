@@ -39,8 +39,8 @@ pub(crate) fn explain(record: &mut Record, description: &str, rules: &HashMap<St
 /// `TIGlobalConfig.HighUnrestDefinition`, from its constructor. The file does not set it.
 pub(crate) const HIGH_UNREST: &str = "6.0";
 
-/// The Investigation of the councilor when looking for others, and the Espionage
-/// when others look.
+/// Returns the Investigation of the councilor when looking for others, and the Espionage when
+/// others look.
 fn detection(record: &Record, rules: &HashMap<String, String>) -> Vec<String> {
     let words = |field: &str, above: &str, below: &str| {
         let value = record.get(field).and_then(Value::as_f64)?;
@@ -90,7 +90,7 @@ fn special_rule(record: &Record, rules: &HashMap<String, String>) -> Option<Stri
     (rule != "<skip/>").then(|| rule.to_string())
 }
 
-/// Such as "+2 Persuasion if the nation's democracy >= 6". The game's file has
+/// Writes an entry such as "+2 Persuasion if the nation's democracy >= 6". The game's file has
 /// entries without an attribute, which the screen skips.
 fn attribute_change(change: &Record) -> Option<String> {
     let attribute = Some(text(change, "stat")).filter(|stat| !stat.is_empty())?;

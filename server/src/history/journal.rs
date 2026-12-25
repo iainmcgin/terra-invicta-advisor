@@ -21,10 +21,10 @@ use super::folder::{Campaign, Folder, HISTORY, LOG};
 use super::record::{self, MissionLog, State, line_key};
 use super::timeline::Timeline;
 
-/// Raise it when an older server would misread the file.
+/// The format of the file. Raise it when an older server would misread the file.
 const FORMAT: i64 = 1;
 
-/// Far more than a campaign needs: about 2 MB for each game year.
+/// The most bytes that are read: far more than a campaign needs, about 2 MB for each game year.
 pub(super) const MOST_BYTES: u64 = 64 << 20;
 
 /// Days after which a change is recorded without a mission phase, and a full record.
@@ -58,7 +58,7 @@ struct Entry {
     /// Whether a mission phase was active.
     phase: bool,
     session: String,
-    /// Made on the day of a load, before it: perhaps after the save.
+    /// Whether it was made on the day of a load, before it, and so perhaps after the save.
     ambiguous: bool,
     start: u64,
     length: usize,
@@ -93,9 +93,9 @@ pub(super) struct Journal {
     entries: Vec<Entry>,
     /// The end of the last whole line that was read.
     end: u64,
-    /// There is half a line after it.
+    /// Whether there is half a line after it.
     torn: bool,
-    /// A line of a change could not be read, so the next record must be a full one.
+    /// Whether a line of a change could not be read, so that the next record must be a full one.
     broken: bool,
     pub damaged: usize,
     pub too_new: bool,
@@ -110,7 +110,7 @@ pub(super) struct Now {
     /// The latest date on which this session can have been loaded. The mod says it, unless it
     /// was switched on later or is an older one.
     pub loaded: NaiveDate,
-    /// Whether the mod said it.
+    /// Whether the mod gave that date.
     pub load_is_known: bool,
     pub state: State,
     pub stocks: State,
@@ -164,7 +164,7 @@ impl Journal {
     pub fn refresh(&mut self, folder: &Folder) -> io::Result<()> {
         let (mut bytes, length) = folder.read_from(self.campaign, HISTORY, self.end, MOST_BYTES)?;
         if length < self.end {
-            // Somebody replaced it.
+            // Another program replaced the file.
             *self = Self::open(folder, self.campaign)?;
             return Ok(());
         }
@@ -184,7 +184,7 @@ impl Journal {
         }
         if self.understand(line, start).is_none() {
             self.damaged += 1;
-            // It may have been a change.
+            // The line can have been a change.
             self.broken = true;
         }
     }
@@ -233,7 +233,7 @@ impl Journal {
                 .collect(),
         };
         line["content"].as_object()?;
-        // Dates only go back at a rewind, so if they do without one, its line is damaged.
+        // Dates go back only at a rewind. If they do without one, its line is damaged.
         if self
             .entries
             .last()
@@ -253,12 +253,13 @@ impl Journal {
         Some(())
     }
 
-    /// Records from this date on are never used again.
+    /// Removes the records from this date on, which are never used again.
     pub fn forget_from(&mut self, date: NaiveDate) {
         self.entries.retain(|entry| entry.date < date);
     }
 
-    /// The lines from here on are of this session. `known`: the mod said when it was loaded.
+    /// Notes that the next lines are of this session. `known` is set if the mod said when it was
+    /// loaded.
     pub fn enter(&mut self, session: String, known: bool) {
         self.timeline.enter(&session);
         if self.last_session.as_ref() != Some(&session) {
@@ -271,15 +272,15 @@ impl Journal {
         }
     }
 
-    /// `None` if no save was loaded since a record of this session, else whether the mod said
-    /// the date of every load.
+    /// Returns `None` if no save was loaded since a record of this session, else whether the mod
+    /// said the date of every load.
     pub fn loads_since(&self, session: &str) -> Option<bool> {
         let of_session = self.loads.iter().rposition(|(name, _)| name == session);
         let later = &self.loads[of_session.map_or(0, |i| i + 1)..];
         (!later.is_empty()).then(|| later.iter().all(|(_, known)| *known))
     }
 
-    /// Marks the records of this day: a save was loaded on it, after them.
+    /// Marks the records of this day as ambiguous: a save was loaded on it, after them.
     pub fn doubt(&mut self, day: NaiveDate) {
         let of_day = self.entries.iter_mut().filter(|entry| entry.date == day);
         of_day.for_each(|entry| entry.ambiguous = true);
@@ -299,18 +300,18 @@ impl Journal {
         self.entries.last().is_some_and(|last| last.date > date)
     }
 
-    /// Whether there was something, and nothing of it says whose it was. Notes are written
-    /// only after a record.
+    /// Returns whether something was here, but no readable record says whose it was. Notes are a
+    /// sign of that, because they are written only after a record.
     pub fn is_lost(&self, has_notes: bool) -> bool {
         (self.damaged > 0 || has_notes) && !self.has_state()
     }
 
-    /// Whether nothing was ever recorded here, as when the disk was full.
+    /// Returns whether nothing was ever recorded here, as when the disk was full.
     pub fn is_unused(&self) -> bool {
         self.last_session.is_none() && self.damaged == 0 && !self.too_new
     }
 
-    /// Since when there is this history beside older ones, as long as that is news.
+    /// Returns since when there is this history beside older ones, as long as that is news.
     pub fn started_beside_others(&self) -> Option<NaiveDate> {
         let is_news = self.older > 0 && self.first_session == self.last_session;
         self.entries
@@ -319,24 +320,25 @@ impl Journal {
             .map(|first| first.date)
     }
 
-    /// The days with a record, each with its session and whether a mission phase was active.
+    /// Returns the days with a record, each with its session and whether a mission phase was
+    /// active.
     pub fn days(&self) -> impl Iterator<Item = (NaiveDate, &str, bool)> {
         let certain = self.entries.iter().filter(|entry| !entry.ambiguous);
         certain.map(|entry| (entry.date, entry.session.as_str(), entry.phase))
     }
 
-    /// The lines of the game's logs in the records, each as `[from, date, text]`.
+    /// Returns the lines of the game's logs in the records, each as `[from, date, text]`.
     pub fn log_lines(&self) -> impl Iterator<Item = &String> {
         let certain = self.entries.iter().filter(|entry| !entry.ambiguous);
         certain.flat_map(|entry| &entry.log)
     }
 
-    /// Whether there is no state that a reader gets.
+    /// Returns whether every state here is kept from the reader, or there is none.
     pub fn is_empty(&self) -> bool {
         self.states().all(|entry| entry.ambiguous)
     }
 
-    /// The last day of which records are kept from the reader.
+    /// Returns the last day of which records are kept from the reader.
     pub fn last_ambiguous_day(&self) -> Option<NaiveDate> {
         let days = self.entries.iter().filter(|entry| entry.ambiguous);
         days.map(|entry| entry.date).next_back()
@@ -406,11 +408,11 @@ impl Journal {
         Ok(last)
     }
 
-    /// Whether this can be the history of the campaign that is loaded: the same player, and
-    /// the first record can be its past. Later ones may be from a future that was given up.
+    /// Returns whether this can be the history of the campaign that is loaded: the same player, and
+    /// the first record can be its past. Later records may be from a future that was given up.
     ///
-    /// With an ID now and none here, this history gets that ID for good. So then the first
-    /// record must agree, and not only be impossible to compare.
+    /// If the campaign has an ID and this history does not, the history gets that ID for good. In
+    /// that case the first record must agree: it is not enough that it cannot be compared.
     pub fn fits(&self, folder: &Folder, now: &Now) -> io::Result<bool> {
         if self.too_new || !self.has_state() {
             return Ok(false);
@@ -432,12 +434,12 @@ impl Journal {
         Ok(same_player && first_agrees.unwrap_or(!takes_id))
     }
 
-    /// The first date of the records that belong to a future that was given up. `None` if
+    /// Returns the first date of the records that belong to a future that was given up. `None` if
     /// all can stay.
     ///
-    /// Those after the day of the load do, since another session wrote them. An older mod does
-    /// not say which day it was, and there can have been sessions that no server saw. So
-    /// everything after the last record before the first contradiction goes too.
+    /// The records after the day of the load belong to it, because another session wrote them. An
+    /// older mod does not say which day it was, and there can have been sessions that no server
+    /// saw. So everything after the last record before the first contradiction goes too.
     pub fn abandoned_from(&self, folder: &Folder, now: &Now) -> io::Result<Option<NaiveDate>> {
         if self.last_session.as_ref() == Some(&now.session) {
             return Ok(None);
@@ -463,7 +465,7 @@ impl Journal {
         Ok(now.loaded.succ_opt().filter(|_| is_later))
     }
 
-    /// The lines to add for the present, in this order. None if nothing is due.
+    /// Returns the lines to add for the present, in this order. Empty if nothing is due.
     pub fn due(&self, folder: &Folder, now: &Now) -> io::Result<Vec<Value>> {
         let mut lines = Vec::new();
         let line = |kind: Kind, content: State| {
@@ -505,7 +507,7 @@ impl Journal {
         Ok(lines)
     }
 
-    /// Those that no record has. Two equal lines are two events.
+    /// Returns the lines of `log` that no record has. Two equal lines are two events.
     pub fn new_log_entries(&self, log: &[Value]) -> Vec<Value> {
         let mut kept: HashMap<&str, usize> = HashMap::new();
         let certain = self.entries.iter().filter(|entry| !entry.ambiguous);
@@ -522,7 +524,7 @@ impl Journal {
         log.iter().filter(is_new).cloned().collect()
     }
 
-    /// Only with the lock, and after `refresh`.
+    /// Adds lines to the file. Call it only with the lock, and after `refresh`.
     pub fn append(&mut self, folder: &Folder, lines: &[Value]) -> io::Result<()> {
         if lines.is_empty() {
             return Ok(());

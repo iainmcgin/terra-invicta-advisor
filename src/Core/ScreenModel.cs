@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
-// The document of contract/screen.schema.json. The rules in Model.cs hold here too.
+// The document of contract/screen.schema.json. The rules in Model.cs apply here too.
 namespace TerraInvictaAdvisor.Core
 {
     public sealed class ScreenDoc

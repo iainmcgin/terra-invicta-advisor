@@ -1,6 +1,6 @@
-//! Why a councilor has no odds for a mission. The odds file has no row for one that could not
-//! be paid or that had no target, and does not say which it was: the stock and the mission's
-//! own price tell.
+//! Why a councilor has no odds for a mission. The odds file leaves out one that could not be paid
+//! or that had no target, and does not say which it was. The stock and the mission's own price
+//! tell.
 
 use serde_json::Value;
 
@@ -12,7 +12,7 @@ use crate::odds::{NOT_EVALUATED, WHY_NO_ODDS};
 /// Finds a mission in the game's rules, by its name or dataName.
 pub(crate) type Lookup<'a> = &'a dyn Fn(&str) -> Result<Value, String>;
 
-/// The reason for one of the player's councilors, for whom `o` has no entry of the mission.
+/// Returns the reason for one of the player's councilors, for whom `o` has no entry of the mission.
 pub(crate) fn why(
     s: &Snapshot,
     o: &Odds,
@@ -77,8 +77,8 @@ pub(crate) fn why(
     }
 }
 
-/// Whether the odds file has nothing at all about a councilor. `GetPossibleMissionList`, which
-/// the mod asks, gives a detained one no mission.
+/// Returns whether the odds file leaves out a councilor completely. The mod asks
+/// `GetPossibleMissionList`, which is empty for a detained one.
 pub(crate) fn has_none(o: &Odds, id: i64) -> bool {
     o.entries.iter().all(|e| e.councilor.id != id)
         && o.not_computed.iter().all(|n| n.councilor.id != id)

@@ -40,7 +40,7 @@ namespace TerraInvictaAdvisor
             // FactionView does not know that aliens and defeated factions have no panel. For the
             // player it can return an empty list, so the player's own values are read directly.
             bool own = Reads.Holds(() => faction == player);
-            Func<FactionView> view = () => player.GetViewofFaction(faction); // Asked inside the reads that need it.
+            Func<FactionView> view = () => player.GetViewofFaction(faction); // Called inside the reads that need it.
             Func<bool> hasPanel = () => !faction.IsAlienFaction && !faction.defeated;
             Func<bool> resources = () => own
                 || (hasPanel() && player.GetIntel(faction) >= TemplateManager.global.intelToSeeFactionResources);
@@ -60,36 +60,15 @@ namespace TerraInvictaAdvisor
                 read.Hide("resources");
             }
 
-            // The arguments return the cached income. Without them the game recalculates it and can raise an event.
-            // After a load every cached income is 0 (TIFactionState.PostGlobalGameStateCreateInit_2) until
-            // the game asks for it, so a stale one is left out. For the player the top bar asks. For the others
-            // it is the midnight update, so after a load they are missing until the next day. The sum behind a
-            // stale one is no way out: habs in it reach GetMissionControlUsage, which stores.
             if (Reads.Holds(resources))
             {
-                string notReady = own ? NotReady : null;
-                Func<double, double> asShown = income => own ? income : ScreenValues.Stock((float)income, true);
-                record.MonthlyIncome = Amounts("monthly_income", faction, read,
-                    r => !PrivateState.IsIncomeDirty(faction, r), notReady, r => asShown(faction.GetMonthlyIncome(r, true, true)));
-                // GetYearlyIncome never marks Research as clean: it stores a new value on each read by the
-                // top bar or at midnight. Only the 0 from the load can be wrong, and a real 0 looks the same.
-                AddAmount(record.MonthlyIncome, "monthly_income", FactionResource.Research, () => true, read,
-                    r => faction.GetMonthlyIncome(FactionResource.Research, true, true) != 0f, notReady,
-                    r => asShown(faction.GetMonthlyIncome(r, true, true)));
+                record.MonthlyIncome = IncomeOf(faction, own, read);
             }
             else
             {
                 read.Hide("monthly_income");
             }
-
-            // While the game is paused, nothing refreshes the stored totals of another faction until the
-            // player opens its panel. The panel then shows what these calls give.
-            record.MissionControlUsed = read.Gated("mission_control_used", resources,
-                () => (double?)(PrivateState.IsMissionControlUsageDirty(faction)
-                    ? MissionControlUsage(faction) : faction.missionControlUsage));
-            record.MissionControlCapacity = read.Gated("mission_control_capacity", resources,
-                () => (double?)(PrivateState.IsIncomeDirty(faction, FactionResource.MissionControl)
-                    ? faction.GetMaxMissionControl() : faction.GetMonthlyIncome(FactionResource.MissionControl, true, true)));
+            ReadMissionControl(faction, resources, record, read);
 
             // The two numbers of the top bar (GeneralControlsController.ControlPointMaintenanceString).
             // Neither reads an income, so the mod is not the first to refresh one. The argument leaves out
@@ -112,6 +91,37 @@ namespace TerraInvictaAdvisor
             if (!own) record.Treaties = read.Gated("treaties", hasPanel, () => TreatiesOf(player, faction));
 
             if (!read.Broken) doc.Factions.Add(record);
+        }
+
+        // The arguments return the cached income. Without them the game recalculates it and can raise an event.
+        // After a load every cached income is 0 (TIFactionState.PostGlobalGameStateCreateInit_2) until
+        // the game asks for it, so a stale one is left out. The top bar asks for the player's. The midnight
+        // update asks for the others, so after a load they are missing until the next day. Working out the sum
+        // here would write to the game: its habs reach GetMissionControlUsage, which stores.
+        private static Dictionary<string, double> IncomeOf(TIFactionState faction, bool own, RecordReads read)
+        {
+            string notReady = own ? NotReady : null;
+            Func<double, double> asShown = amount => own ? amount : ScreenValues.Stock((float)amount, true);
+            Dictionary<string, double> income = Amounts("monthly_income", faction, read,
+                r => !PrivateState.IsIncomeDirty(faction, r), notReady, r => asShown(faction.GetMonthlyIncome(r, true, true)));
+            // GetYearlyIncome never marks Research as clean: it stores a new value on each read by the
+            // top bar or at midnight. Only the 0 from the load can be wrong, and a real 0 looks the same.
+            AddAmount(income, "monthly_income", FactionResource.Research, () => true, read,
+                r => faction.GetMonthlyIncome(FactionResource.Research, true, true) != 0f, notReady,
+                r => asShown(faction.GetMonthlyIncome(r, true, true)));
+            return income;
+        }
+
+        // While the game is paused, nothing refreshes the stored totals of another faction until the
+        // player opens its panel. The panel then shows what these calls give.
+        private static void ReadMissionControl(TIFactionState faction, Func<bool> resources, Faction record, RecordReads read)
+        {
+            record.MissionControlUsed = read.Gated("mission_control_used", resources,
+                () => (double?)(PrivateState.IsMissionControlUsageDirty(faction)
+                    ? MissionControlUsage(faction) : faction.missionControlUsage));
+            record.MissionControlCapacity = read.Gated("mission_control_capacity", resources,
+                () => (double?)(PrivateState.IsIncomeDirty(faction, FactionResource.MissionControl)
+                    ? faction.GetMaxMissionControl() : faction.GetMonthlyIncome(FactionResource.MissionControl, true, true)));
         }
 
         // The sum in TIFactionState.GetMissionControlUsage, which also stores it and can raise an event.

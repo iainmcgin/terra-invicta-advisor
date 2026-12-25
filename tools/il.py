@@ -3,8 +3,7 @@
     il.py dis Type.Method ...       prints every overload of each method
     il.py callers REGEX             prints each method that calls, or reads a field, matching REGEX
 
-It only reads the file: nothing of the game is loaded or run. TI_ROOT names the game's folder. writes.py and
-mem.py use this module.
+It only reads the file: the game's code is never loaded or run. TI_ROOT is the game's folder.
 """
 import os
 import re

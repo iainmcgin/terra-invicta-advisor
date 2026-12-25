@@ -1,14 +1,19 @@
-//! `evaluate_mission` with only a councilor, or only a mission: a line for each mission or target.
+//! `evaluate_mission` with one name only. For a councilor: a line for each mission. For a mission:
+//! a line for each target.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use super::{RANKED, about_the_odds, find_councilor, resolve_want, with_errors};
+use super::{
+    RANKED, about_the_odds, certain_targets, explain_no_site, find_councilor, is_own, resolve_want,
+    with_errors,
+};
 use crate::contract::{Entry, Odds, Snapshot};
 use crate::control_points;
 use crate::missions::{Member, Wanted, known_stock, team};
 use crate::no_odds::Lookup;
+use crate::query::rounded;
 use crate::steps;
 
 /// Targets for each contested mission of a councilor.
@@ -17,7 +22,7 @@ const TARGETS: usize = 2;
 const BEST: &str = "The best chance that you can pay now, at the lowest spend for it, and the chance \
     without one. By the chance alone: not advice.";
 
-/// The best chance that the stock can pay, at the lowest spend for it.
+/// The highest chance that the stock can pay, at the lowest spend for it.
 struct Best<'a> {
     entry: &'a Entry,
     chance: f64,
@@ -52,7 +57,7 @@ impl Best<'_> {
         let paid = format!(
             "{} for {} {resource}",
             percent(self.chance),
-            crate::query::rounded(self.spend)
+            rounded(self.spend)
         );
         let mut free = self.entry.chances.iter().filter(|c| c.spend == 0.0);
         match free.next() {
@@ -72,10 +77,7 @@ fn target(entry: &Entry) -> String {
 
 /// The highest chance first, the player's own councilors last.
 fn sort(s: &Snapshot, all: &mut [Best]) {
-    let own = |b: &Best| {
-        let mut mine = s.councilors.iter().filter(|c| c.is_mine);
-        mine.any(|c| c.id == b.entry.target.id)
-    };
+    let own = |b: &Best| is_own(s, &b.entry.target);
     all.sort_by(|a, b| {
         let order = own(a).cmp(&own(b)).then(b.chance.total_cmp(&a.chance));
         order
@@ -88,7 +90,7 @@ fn price(entry: &Entry) -> String {
     let spend = entry.chances.first().map_or(0.0, |c| c.spend);
     match &entry.resource {
         Some(resource) if spend > 0.0 => {
-            format!("{} {resource}", crate::query::rounded(spend))
+            format!("{} {resource}", rounded(spend))
         }
         _ => "free".to_string(),
     }
@@ -147,8 +149,7 @@ pub(super) fn of_councilor(s: &Snapshot, o: &Odds, councilor: &str) -> Result<Va
         .not_computed
         .iter()
         .filter(|n| n.councilor.id == councilor.id);
-    let missing: std::collections::BTreeSet<&str> =
-        missing.map(|n| n.mission_name.as_str()).collect();
+    let missing: BTreeSet<&str> = missing.map(|n| n.mission_name.as_str()).collect();
     if !missing.is_empty() {
         answer["not_all_targets"] = json!(missing);
     }
@@ -158,7 +159,7 @@ pub(super) fn of_councilor(s: &Snapshot, o: &Odds, councilor: &str) -> Result<Va
     Ok(answer)
 }
 
-/// The best targets of one mission, over all councilors who have it.
+/// The targets of one mission with the highest chances, over all councilors who have it.
 pub(super) fn of_mission(
     s: &Snapshot,
     o: &Odds,
@@ -173,7 +174,7 @@ pub(super) fn of_mission(
         weight: None,
     };
     let want = resolve_want(s, o, &team, &wanted, lookup)
-        .map_err(|message| super::explain_no_site(s, o, mission, message))?;
+        .map_err(|message| explain_no_site(s, o, mission, message))?;
     if let Some(why) = want.impossible {
         return Err(with_errors(o, format!("{}: {why}", want.mission_name)));
     }
@@ -190,13 +191,12 @@ pub(super) fn of_mission(
         targets.entry(entry.target.id).or_default().push(entry);
     }
     if first.certain {
-        let who: std::collections::BTreeSet<&str> =
-            entries.iter().map(|e| e.councilor.name.as_str()).collect();
+        let who: BTreeSet<&str> = entries.iter().map(|e| e.councilor.name.as_str()).collect();
         answer["certain"] = json!(true);
         answer["price"] = json!(price(first));
         answer["councilors"] = json!(who);
         let all = targets.values().map(|e| &e[0].target).collect();
-        super::certain_targets(s, all, &mut answer, |target| json!(target));
+        certain_targets(s, all, &mut answer, |target| json!(target));
         return Ok(answer);
     }
     let stock = known_stock(s);
@@ -232,8 +232,7 @@ pub(super) fn of_mission(
 pub(super) fn choices(s: &Snapshot, o: &Odds) -> String {
     let team = team(s);
     let names: Vec<&str> = team.iter().map(Member::name).collect();
-    let missions: std::collections::BTreeSet<&str> =
-        o.entries.iter().map(|e| e.mission_name.as_str()).collect();
+    let missions: BTreeSet<&str> = o.entries.iter().map(|e| e.mission_name.as_str()).collect();
     let missions: Vec<&str> = missions.into_iter().collect();
     format!(
         "Name a `councilor` or a `mission`, or both; `target` goes with a `mission`. For the best \

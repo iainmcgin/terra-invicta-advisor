@@ -26,8 +26,8 @@ elsewhere, set `TI_ROOT` to the folder that contains `TerraInvicta_Data`.
 `dis` takes one or more `Type.Method` names and prints every overload. A
 property getter is `Type.get_Name`. A name that does not exist, or a method that
 cannot be decoded, ends it with a message and exit code 1.
-`callers` takes a regular expression and prints each method that calls, or
-reads a field, matching it. With no match it says so and exits with 1. `writes.py` and `mem.py` import this file.
+`callers` takes a regular expression. It prints each method that calls a matching method or
+reads a matching field. With no match it says so and exits with 1.
 
 A call on a generic type prints as `TypeSpecRow.Method`, because the script does
 not decode generic type names.
@@ -80,8 +80,8 @@ Three things it does not do without `--wide`:
 ```
 
 With `--wide` it does all three. It also follows interfaces, methods of generic types and
-iterators, and lists random draws. Each line shows the calls that lead there. It takes every
-override for possible, so most of what it lists for a method that asks conditions or
+iterators, and lists random draws. Each line shows the calls that lead there. It counts every
+override as possible, so most of what it lists for a method that asks conditions or
 goals cannot happen. `--without REGEX` leaves out the methods that match. "How the random
 numbers were checked" in `docs/visibility.md` has the pattern for the whole allowlist, and why each
 part of it is right.

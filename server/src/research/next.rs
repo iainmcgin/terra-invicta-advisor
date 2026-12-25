@@ -20,7 +20,7 @@ const SHORT_LENGTH: usize = 500;
 
 /// What needs one tech or project directly.
 struct Leads<'a> {
-    /// Nothing else is still missing before these.
+    /// Nothing else is still missing before these. With the names that could stand in for it.
     opens: Vec<(Node<'a>, Vec<&'a str>)>,
     /// These also need what is named here.
     needs_more: Vec<(Node<'a>, Vec<String>)>,
@@ -122,24 +122,7 @@ impl<'a> Writer<'a> {
             "techs": shown,
         });
         if !rest.is_empty() {
-            let mut length = 0;
-            let mut short: Vec<String> = Vec::new();
-            for tech in &rest {
-                let cost = research.points(*tech).cost.map(round2);
-                let cost = cost.map_or("cost unknown".to_string(), |cost| format!("{cost}"));
-                let category = text(tech.record, "techCategory");
-                let leads = self.leads(*tech);
-                let (opens, more) = (leads.opens.len(), leads.needs_more.len());
-                let line = format!(
-                    "{} ({category}, {cost}, opens {opens}, needed for {more} more)",
-                    tech.name()
-                );
-                length += line.chars().count() + 3;
-                if length > SHORT_LENGTH {
-                    break;
-                }
-                short.push(line);
-            }
+            let short = self.short_lines(&rest);
             let unlisted = rest.len() - short.len();
             answer["not_shown"] = json!(short);
             cut.push(
@@ -157,6 +140,29 @@ impl<'a> Writer<'a> {
         }
         answer["notes"] = json!(self.notes(&techs));
         answer
+    }
+
+    /// A line for each of the first `techs`, as many as fit.
+    fn short_lines(&self, techs: &[Node<'a>]) -> Vec<String> {
+        let mut length = 0;
+        let mut short: Vec<String> = Vec::new();
+        for tech in techs {
+            let cost = self.research.points(*tech).cost.map(round2);
+            let cost = cost.map_or("cost unknown".to_string(), |cost| format!("{cost}"));
+            let category = text(tech.record, "techCategory");
+            let leads = self.leads(*tech);
+            let (opens, more) = (leads.opens.len(), leads.needs_more.len());
+            let line = format!(
+                "{} ({category}, {cost}, opens {opens}, needed for {more} more)",
+                tech.name()
+            );
+            length += line.chars().count() + 3;
+            if length > SHORT_LENGTH {
+                break;
+            }
+            short.push(line);
+        }
+        short
     }
 
     fn one(&self, node: Node<'a>) -> Value {

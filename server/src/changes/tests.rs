@@ -1,6 +1,7 @@
 use chrono::{Days, NaiveDate};
 use serde_json::{Value, json};
 
+use super::lines::LENGTH;
 use super::*;
 use crate::history::History;
 use crate::history::tests::World;

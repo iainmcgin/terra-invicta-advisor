@@ -1,9 +1,16 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::fs;
 use std::path::PathBuf;
 
 use serde_json::json;
 
+use super::chosen::TOOLTIPS;
+use super::files::{
+    CODEX_FILE, CONFIG_FILE, DEPENDS_ON_NATION, MAX_TITLE_CHARS, TEXT_FILES, TRADE,
+};
+use super::search::{split, stem, tokens};
 use super::*;
+use crate::templates::text;
 
 const SNAPSHOT: &str = include_str!("../../../contract/samples/snapshot.json");
 
@@ -227,7 +234,7 @@ fn a_topic_says_who_has_the_list_the_game_adds_to_it() {
             .unwrap()
             .contains("type `trait`")
     );
-    let policies = super::list_not_shown("TIPolicyTemplate").unwrap();
+    let policies = super::files::list_not_shown("TIPolicyTemplate").unwrap();
     assert!(policies.contains("No tool"), "{policies}");
 }
 

@@ -11,7 +11,7 @@ use crate::campaign::remove;
 use crate::contract::{Snapshot, Tech};
 use crate::older_mod;
 
-/// The research record, with a `race` for each global tech.
+/// Returns the research record, with a `race` for each global tech.
 pub(crate) fn add_to(mut research: Value, s: &Snapshot) -> Value {
     let races: Vec<Value> = s
         .research
@@ -31,13 +31,14 @@ pub(crate) fn add_to(mut research: Value, s: &Snapshot) -> Value {
     older_mod::note(s, research, &missing)
 }
 
-/// A finished tech keeps its slot, with no points, until its leader has picked the next
-/// one. Being finished is not enough: an end-game tech can be researched again.
+/// Returns whether a tech is finished and waits. It keeps its slot, with no points, until its
+/// leader has picked the next one. Being finished is not enough: an end-game tech can be researched
+/// again.
 fn waits_for_the_next_pick(s: &Snapshot, tech: &Tech) -> bool {
     tech.progress == 0.0 && s.research.finished_techs.contains(&tech.data_name)
 }
 
-/// `None` without contributions.
+/// Returns who is ahead in a tech, or `None` without contributions.
 fn race(s: &Snapshot, tech: &Tech) -> Option<Value> {
     if waits_for_the_next_pick(s, tech) {
         return Some(json!({
@@ -74,7 +75,8 @@ fn race(s: &Snapshot, tech: &Tech) -> Option<Value> {
     Some(race)
 }
 
-/// Without the bonuses for the tech's category, so rather too low.
+/// Returns the points that the player gives a tech in a month. The bonuses for its category are
+/// left out, so the number is rather too low.
 fn my_points_month(s: &Snapshot, tech: &Tech) -> Option<f64> {
     let me = player(s)?;
     let research = me.monthly_income.as_ref()?.get("Research")?;

@@ -16,9 +16,10 @@ use crate::templates::{Record, text};
 
 const FILE: &str = "TIMissionTemplate";
 
-/// Whether the player can read the mission's description. `in_codex` is whether the codex
-/// lists it: `CodexController.HandleMissionTemplate`. A mission that is only known from
-/// another faction's councilor has a description on no screen.
+/// Returns whether the player can read the mission's description.
+///
+/// `in_codex` is whether the codex lists it: `CodexController.HandleMissionTemplate`. A mission
+/// that is only known from another faction's councilor has a description on no screen.
 pub(crate) fn shows(mission: &Record, in_codex: bool, s: Option<&Snapshot>) -> bool {
     let name = text(mission, "display_name").to_lowercase();
     let mine = s.into_iter().flat_map(|s| &s.councilors);

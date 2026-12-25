@@ -17,6 +17,14 @@ namespace TerraInvictaAdvisor
         {
             doc.OtherOrgs = new List<OtherOrg>();
             TIFactionState[] others = GameStateManager.AllFactions().Where(f => f != player).ToArray();
+            IEnumerator<object> held = OrgsOfCouncilors(player, others, doc);
+            while (held.MoveNext()) yield return null;
+            IEnumerator<object> pools = OrgsInPools(player, others, doc);
+            while (pools.MoveNext()) yield return null;
+        }
+
+        private static IEnumerator<object> OrgsOfCouncilors(TIFactionState player, TIFactionState[] others, SnapshotDoc doc)
+        {
             foreach (TICouncilorState councilor in others.SelectMany(f => f.councilors).ToArray())
             {
                 Councilor record = doc.Councilors.FirstOrDefault(c => c.Id == (int)councilor.ID);
@@ -44,7 +52,10 @@ namespace TerraInvictaAdvisor
                     new RecordReads(record, doc.Errors).Hide("orgs");
                 }
             }
+        }
 
+        private static IEnumerator<object> OrgsInPools(TIFactionState player, TIFactionState[] others, SnapshotDoc doc)
+        {
             TICouncilorState[] takers = player.councilors.Where(own => Reads.Holds(() => TakesOrgs(player, own))).ToArray();
             yield return null;
             foreach (TIFactionState other in others)
@@ -55,16 +66,8 @@ namespace TerraInvictaAdvisor
                 bool complete = ListsPool(player, other, takers);
                 foreach (TIOrgState org in complete ? other.unassignedOrgs.ToArray() : new TIOrgState[0])
                 {
-                    complete = ListsPool(player, other, takers);
+                    complete = AddIfTarget(player, other, org, takers, found, doc.Errors);
                     if (!complete) break;
-                    if (other.unassignedOrgs.Contains(org))
-                    {
-                        bool? listed = Reads.AnyHolds(takers, own => IsTarget(player, own, org));
-                        if (listed == null) Reads.ReportOnce("the orgs that can be taken over could not all be read", doc.Errors);
-                        complete = listed != null
-                            && (!listed.Value || Add(found, other, "takeover_targets", TheirPoolOrg(org, doc.Errors)));
-                        if (!complete) break;
-                    }
                     yield return null;
                 }
                 if (complete)
@@ -77,6 +80,22 @@ namespace TerraInvictaAdvisor
                     new RecordReads(record, doc.Errors).Hide("pool_orgs");
                 }
             }
+        }
+
+        // Adds the org if the mission lists it. False: the pool is out of sight now, or the org could not be read, so
+        // `found` would lack one.
+        private static bool AddIfTarget(TIFactionState player, TIFactionState other, TIOrgState org, TICouncilorState[] takers,
+            List<OtherOrg> found, List<string> errors)
+        {
+            if (!ListsPool(player, other, takers)) return false;
+            if (!other.unassignedOrgs.Contains(org)) return true; // It has left the pool since the last step.
+            bool? listed = Reads.AnyHolds(takers, own => IsTarget(player, own, org));
+            if (listed == null)
+            {
+                Reads.ReportOnce("the orgs that can be taken over could not all be read", errors);
+                return false;
+            }
+            return !listed.Value || Add(found, other, "takeover_targets", TheirPoolOrg(org, errors));
         }
 
         // False: the org could not be read, and the reason is in `errors`.
@@ -100,7 +119,7 @@ namespace TerraInvictaAdvisor
         }
 
         // Whether the councilor's button for such a mission can work: CouncilorMissionButtonController.SetMissionData
-        // asks CanAfford. That tests only a flat cost, and Hostile Takeover has none, so there it always holds.
+        // asks CanAfford. That tests only a flat cost, and Hostile Takeover has none, so for it the answer is always true.
         private static bool TakesOrgs(TIFactionState player, TICouncilorState own)
         {
             return own.active && own.GetPossibleMissionList(true, true, true, null, false)
@@ -121,8 +140,8 @@ namespace TerraInvictaAdvisor
                 && own.ValidDestination(org.homeRegion, out reason);
         }
 
-        // FactionView.knownUnassignedOrgsPool, which cannot tell "hidden" from "none". A permanent ally and the
-        // aliens are no targets.
+        // The conditions of FactionView.knownUnassignedOrgsPool, which cannot tell "hidden" from "none". The mission
+        // never targets a permanent ally or the aliens.
         private static bool ShowsPool(TIFactionState player, TIFactionState other)
         {
             return !other.IsAlienFaction && !player.permanentAlly(other)

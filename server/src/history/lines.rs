@@ -15,10 +15,11 @@ pub(super) struct Lines<L> {
     name: &'static str,
     /// The end of the last whole line that was read.
     end: u64,
-    /// Half a line at the end: a crash leaves one, and also a server that is writing now.
+    /// Whether there is half a line at the end. A crash leaves one, and also a server that is
+    /// writing at that moment.
     pub torn: bool,
     pub all: Vec<L>,
-    /// Lines that could not be read: how many readable ones are before each.
+    /// The lines that could not be read: for each, the number of readable lines before it.
     pub damaged: Vec<usize>,
 }
 
@@ -41,7 +42,7 @@ impl<L: DeserializeOwned + Serialize> Lines<L> {
         let (mut bytes, length) =
             folder.read_from(self.campaign, self.name, self.end, MOST_BYTES)?;
         if length < self.end {
-            // Somebody replaced it.
+            // Another program replaced the file.
             *self = Self::open(folder, self.campaign, self.name)?;
             return Ok(());
         }
@@ -58,7 +59,7 @@ impl<L: DeserializeOwned + Serialize> Lines<L> {
         Ok(())
     }
 
-    /// Only with the lock, and after `refresh`.
+    /// Adds lines to the file. Call it only with the lock, and after `refresh`.
     pub fn append(&mut self, folder: &Folder, lines: &[L]) -> io::Result<()> {
         let mut text = if self.torn { "\n" } else { "" }.to_string();
         for line in lines {

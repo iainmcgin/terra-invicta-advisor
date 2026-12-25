@@ -11,8 +11,8 @@ pub(crate) const DESCRIPTION: &str = "What the player is looking at now: screen,
     player means. Only what your faction can see; \"Unknown\" is something that it cannot \
     identify.";
 
-/// The mod writes every second. It waits only while the game plans the missions of
-/// the other factions, or does not run.
+/// The age from which the screen is old. The mod writes it every second, except while the game
+/// plans the missions of the other factions or does not run.
 const OLD_AFTER_SECONDS: u64 = 10;
 
 pub(crate) fn open_screen(
@@ -55,7 +55,8 @@ const CHOICE: &str = "The game's own words for the event that waits for an answe
 const TRADE: &str = "What lies on the table now: nothing is agreed yet. `can_accept`: the other faction agrees \
     to this.";
 
-/// Without what only the server needs, and without the parts of a selection that it does not have.
+/// Returns the screen without what only the server needs, and without the parts of a selection that
+/// it does not have.
 fn in_short(screen: &Screen) -> Value {
     let mut answer = json!({
         "game_date": screen.game_date.to_string(),
@@ -116,7 +117,8 @@ fn in_short(screen: &Screen) -> Value {
     answer
 }
 
-/// The two lists beside the table. There can be a hundred orgs, which `trade_value` weighs.
+/// Returns the two lists beside the table in short. There can be a hundred orgs, which
+/// `trade_value` weighs.
 fn in_the_lists(offers: &TradeOffers) -> Value {
     const MOST: usize = 10;
     let names = |items: &[OfferedItem]| {
@@ -150,7 +152,7 @@ fn shown(thing: &Shown) -> Value {
     given(json!(thing))
 }
 
-/// A record without its fields that are null.
+/// Returns a record without its fields that are null.
 fn given(mut record: Value) -> Value {
     if let Some(fields) = record.as_object_mut() {
         fields.retain(|_, value| !value.is_null());

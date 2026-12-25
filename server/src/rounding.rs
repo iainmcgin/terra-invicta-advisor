@@ -1,5 +1,5 @@
-//! Rounds amounts for an answer: a reader gets no noise such as 0.30000000000000004, and never a
-//! negative zero.
+//! Rounds amounts for an answer, so that it is free of noise such as 0.30000000000000004 and of
+//! negative zeros.
 
 pub(crate) fn round1(x: f64) -> f64 {
     to(10.0, x)
@@ -9,7 +9,8 @@ pub(crate) fn round2(x: f64) -> f64 {
     to(100.0, x)
 }
 
-/// For amounts such as the Boost of one priority, which two decimals would hide.
+/// Rounds to four decimals, for amounts such as the Boost of one priority, which two decimals would
+/// hide.
 pub(crate) fn round4(x: f64) -> f64 {
     to(10_000.0, x)
 }

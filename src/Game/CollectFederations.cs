@@ -26,7 +26,7 @@ namespace TerraInvictaAdvisor
 
         private static void AddFederation(TIFederationState federation, SnapshotDoc doc)
         {
-            // It can have ended since the last step.
+            // The federation can have ended since the last step.
             if (federation.members.Count == 0) return;
             doc.Federations.Add(new Federation
             {

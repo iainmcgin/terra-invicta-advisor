@@ -64,102 +64,13 @@ internal static class Contract
         PlayerFaction = Ref(1, "The Resistance"),
         MissionPhaseActive = true,
         Notes = { "note" },
-        Factions =
-        {
-            new Faction
-            {
-                Id = 1, Name = "The Resistance", IsPlayer = true, IsAlien = false,
-                Resources = new() { ["Money"] = 1.5, ["Boost"] = 2 },
-                MonthlyIncome = new() { ["Money"] = -0.5, ["Research"] = 3 },
-                MissionControlUsed = 14, MissionControlCapacity = 20, ControlPointCapacity = 148, ControlPointUse = 36.46,
-                CurrentProjects = ["Project_A"], CompletedProjects = ["Project_B"], Objectives = ["Objective"], Treaties = ["Truce"], PoolOrgs = ["Pool Org"],
-                Unknown = { "resources.Antimatter" },
-            },
-        },
-        Nations =
-        {
-            new Nation
-            {
-                Id = 2, Name = "South Korea", Gdp = 2.5e12, PerCapitaGdp = 49020, Population = 51e6, Democracy = 8,
-                Education = 10, Inequality = 3, Cohesion = 4.5, Unrest = 1.5, Sustainability = 1.2, MilitaryTech = 5.2, ControlPointCost = 18.23,
-                NuclearWeapons = 1, Armies = 2, ResearchMonth = 310, InvestmentPointsMonth = 66.12, UnrestRestValue = 3.4, UnrestChangeMonth = 0.5,
-                DirectInvestmentLimit = 95, DirectInvestmentLeft = 83, DirectInvestment = [new InvestmentPrice { Priority = "Economy", Cost = { ["Money"] = 64.4 }, CanBuy = 83 }],
-                BoostMonth = 2.5, FundingMonth = 45,
-                Federation = Ref(11, "Union"), BoostMonthShared = 1.25, FundingMonthShared = 30.5, FundingLimitMonth = 120, SpaceProgram = true,
-                BoostPerCompletion = 0.0333, BoostPerCompletionLow = 0.0183, PriorityProgress = new() { ["Boost"] = 1.5 }, Regions = ["Seoul"], Navies = 1, NaviesMax = 2, CanLeaveFederation = false, LeaveFederationBlockedBy = ["It leads."],
-                MissionControl = 3, ExecutiveFaction = Ref(1, "The Resistance"),
-                ControlPoints =
-                {
-                    new ControlPoint { Faction = Ref(1, "The Resistance"), Type = "MassMedia", Executive = true, Defended = true, BenefitsDisabled = true, DisabledUntil = "2027-04-14", DefendedUntil = "2027-09-14", Priorities = new() { ["Economy"] = 1 } },
-                },
-                PublicOpinion = { ["The Resistance"] = 0.31, ["Undecided"] = 0.69 },
-                Wars = { Ref(3, "North Korea") }, Allies = { Ref(4, "Japan") }, Rivals = { Ref(5, "China") },
-                Unknown = { "x" },
-            },
-        },
-        Councilors =
-        {
-            new Councilor
-            {
-                Id = 6, Name = "Ann", IsMine = true, Faction = Ref(1, "The Resistance"), Job = "Spy", Location = "Seoul",
-                Attributes = new() { ["Loyalty"] = 9 }, Traits = ["Loyal"], Orgs = ["Org"], Missions = ["Advise"],
-                CurrentMission = "Advise", MissionTarget = "South Korea", Turned = false, Unknown = { "attributes.Security" },
-                Xp = 12,
-                Augmentations =
-                [
-                    new Augmentation { Attribute = "Command", Gains = "Leader", Loses = "Officer", Xp = 20, Cost = new() { ["Money"] = 50 }, Affordable = true },
-                ],
-            },
-        },
-        Habs =
-        {
-            new Hab
-            {
-                Id = 7, Name = "Alpha", Faction = Ref(1, "The Resistance"), Type = "Station", Tier = 1,
-                Location = "Low Earth Orbit", Modules = ["Core"], UnderConstruction = [new Construction { Module = "Core", Completion = "2027-04-02" }], Unknown = { "x" },
-            },
-        },
-        Fleets =
-        {
-            new Fleet
-            {
-                Id = 8, Name = "First Fleet", Faction = Ref(1, "The Resistance"), Location = "Alpha", Destination = "Mars",
-                ShipCount = 2, ShipClasses = ["Gunship", "Gunship"], DeltaVKps = 12.5, Arrival = "2027-06-01", Unknown = { "x" },
-            },
-        },
-        SpaceBodies =
-        [
-            new SpaceBody
-            {
-                Id = 10, Name = "Luna", Orbits = "Earth", Survey = "done", SurveyDue = "2027-03-01", CanSendProbe = true, MineBoost = 18.42,
-                Launches =
-                [
-                    new Launch { Kind = "probe", To = "Luna", Cost = new() { ["Boost"] = 1.1, ["Money"] = 7.5 }, Days = 20 },
-                    new Launch { Kind = "outpost", To = "Crater", Cost = new() { ["Boost"] = 5.1 }, Days = 34.5 },
-                ],
-                Sites =
-                [
-                    new HabSite
-                    {
-                        Site = "Crater", Irradiated = true, MonthlyOutput = new() { ["Water"] = 1.5 }, LowestOutput = new() { ["Metals"] = 1 }, HighestOutput = new() { ["Metals"] = 2.5 },
-                        Base = Ref(7, "Base"), BaseOwner = Ref(4, "Us"), Free = false, Outpost = new OutpostPrice { Cost = new() { ["Boost"] = 6.6, ["Money"] = 15.4 }, Days = 34.5 }, Unknown = { "x" },
-                    },
-                ],
-                Unknown = { "y" },
-            },
-        ],
-        Orgs =
-        [
-            new Org
-            {
-                Id = 9, Name = "Org", Tier = 2, Place = "market", Councilor = Ref(6, "Ann"), Active = true,
-                Cost = new() { ["Money"] = 120 },
-                MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Persuasion"] = 2, ["Security"] = -1 },
-                PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02,
-                Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = [], RequiresNation = "Japan",
-                CanTake = [Ref(6, "Ann")], Unknown = { "x" },
-            },
-        ],
+        Factions = FilledFactions(),
+        Nations = FilledNations(),
+        Councilors = FilledCouncilors(),
+        Habs = FilledHabs(),
+        Fleets = FilledFleets(),
+        SpaceBodies = FilledSpaceBodies(),
+        Orgs = FilledOrgs(),
         OtherOrgs =
         [
             new OtherOrg
@@ -168,16 +79,7 @@ internal static class Contract
                 Org = new Org { Id = 11, Name = "Their Org", Tier = 1, Place = "councilor", Councilor = Ref(8, "Bo"), Active = true, Cost = new() { ["Money"] = 1 }, MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Command"] = 2 }, PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02, Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = ["Pacifist"], RequiresNation = "Japan", CanTake = [Ref(6, "Ann")], Unknown = { "x" } },
             },
         ],
-        Research = new Research
-        {
-            Techs = { new Tech { DataName = "TechA", Name = "Tech A", Progress = 10, Cost = 100, Leader = Ref(1, "The Resistance"), Contributions = new() { ["The Resistance"] = 10, ["Humanity First"] = 0 }, MyWeight = 3, MyShare = 0.75 } },
-            FinishedTechs = { "TechB" },
-            MyProjects = { new Project { DataName = "Project_A", Name = "Project A", Progress = 1, Cost = 2, MyWeight = 1, MyShare = 0.25, SlotNumber = 1, Paused = false, Completed = false } },
-            ProjectSlots = new() { new ProjectSlot { SlotNumber = 1, OpenedBy = "always", Open = true, Project = "Project_A", NeedsPick = false } },
-            AvailableProjects = { "Project_C" },
-            CompletedProjects = { "Project_B" },
-            VisibleProjects = { "Project_D" },
-        },
+        Research = FilledResearch(),
         Alien = new Alien
         {
             ThreatLights = 2,
@@ -203,6 +105,120 @@ internal static class Contract
                 Needs = [new Needed { Kind = "tech", DataName = "TechA", Name = "Tech A", Or = "Project_B" }], Count = 5, Progress = 2,
             },
         ],
+    };
+
+    private static List<Faction> FilledFactions() =>
+    [
+        new Faction
+        {
+            Id = 1, Name = "The Resistance", IsPlayer = true, IsAlien = false,
+            Resources = new() { ["Money"] = 1.5, ["Boost"] = 2 },
+            MonthlyIncome = new() { ["Money"] = -0.5, ["Research"] = 3 },
+            MissionControlUsed = 14, MissionControlCapacity = 20, ControlPointCapacity = 148, ControlPointUse = 36.46,
+            CurrentProjects = ["Project_A"], CompletedProjects = ["Project_B"], Objectives = ["Objective"], Treaties = ["Truce"], PoolOrgs = ["Pool Org"],
+            Unknown = { "resources.Antimatter" },
+        },
+    ];
+
+    private static List<Nation> FilledNations() =>
+    [
+        new Nation
+        {
+            Id = 2, Name = "South Korea", Gdp = 2.5e12, PerCapitaGdp = 49020, Population = 51e6, Democracy = 8,
+            Education = 10, Inequality = 3, Cohesion = 4.5, Unrest = 1.5, Sustainability = 1.2, MilitaryTech = 5.2, ControlPointCost = 18.23,
+            NuclearWeapons = 1, Armies = 2, ResearchMonth = 310, InvestmentPointsMonth = 66.12, UnrestRestValue = 3.4, UnrestChangeMonth = 0.5,
+            DirectInvestmentLimit = 95, DirectInvestmentLeft = 83, DirectInvestment = [new InvestmentPrice { Priority = "Economy", Cost = { ["Money"] = 64.4 }, CanBuy = 83 }],
+            BoostMonth = 2.5, FundingMonth = 45,
+            Federation = Ref(11, "Union"), BoostMonthShared = 1.25, FundingMonthShared = 30.5, FundingLimitMonth = 120, SpaceProgram = true,
+            BoostPerCompletion = 0.0333, BoostPerCompletionLow = 0.0183, PriorityProgress = new() { ["Boost"] = 1.5 }, Regions = ["Seoul"], Navies = 1, NaviesMax = 2, CanLeaveFederation = false, LeaveFederationBlockedBy = ["It leads."],
+            MissionControl = 3, ExecutiveFaction = Ref(1, "The Resistance"),
+            ControlPoints =
+            {
+                new ControlPoint { Faction = Ref(1, "The Resistance"), Type = "MassMedia", Executive = true, Defended = true, BenefitsDisabled = true, DisabledUntil = "2027-04-14", DefendedUntil = "2027-09-14", Priorities = new() { ["Economy"] = 1 } },
+            },
+            PublicOpinion = { ["The Resistance"] = 0.31, ["Undecided"] = 0.69 },
+            Wars = { Ref(3, "North Korea") }, Allies = { Ref(4, "Japan") }, Rivals = { Ref(5, "China") },
+            Unknown = { "x" },
+        },
+    ];
+
+    private static List<Councilor> FilledCouncilors() =>
+    [
+        new Councilor
+        {
+            Id = 6, Name = "Ann", IsMine = true, Faction = Ref(1, "The Resistance"), Job = "Spy", Location = "Seoul",
+            Attributes = new() { ["Loyalty"] = 9 }, Traits = ["Loyal"], Orgs = ["Org"], Missions = ["Advise"],
+            CurrentMission = "Advise", MissionTarget = "South Korea", Turned = false, Unknown = { "attributes.Security" },
+            Xp = 12,
+            Augmentations =
+            [
+                new Augmentation { Attribute = "Command", Gains = "Leader", Loses = "Officer", Xp = 20, Cost = new() { ["Money"] = 50 }, Affordable = true },
+            ],
+        },
+    ];
+
+    private static List<Hab> FilledHabs() =>
+    [
+        new Hab
+        {
+            Id = 7, Name = "Alpha", Faction = Ref(1, "The Resistance"), Type = "Station", Tier = 1,
+            Location = "Low Earth Orbit", Modules = ["Core"], UnderConstruction = [new Construction { Module = "Core", Completion = "2027-04-02" }], Unknown = { "x" },
+        },
+    ];
+
+    private static List<Fleet> FilledFleets() =>
+    [
+        new Fleet
+        {
+            Id = 8, Name = "First Fleet", Faction = Ref(1, "The Resistance"), Location = "Alpha", Destination = "Mars",
+            ShipCount = 2, ShipClasses = ["Gunship", "Gunship"], DeltaVKps = 12.5, Arrival = "2027-06-01", Unknown = { "x" },
+        },
+    ];
+
+    private static List<SpaceBody> FilledSpaceBodies() =>
+    [
+        new SpaceBody
+        {
+            Id = 10, Name = "Luna", Orbits = "Earth", Survey = "done", SurveyDue = "2027-03-01", CanSendProbe = true, MineBoost = 18.42,
+            Launches =
+            [
+                new Launch { Kind = "probe", To = "Luna", Cost = new() { ["Boost"] = 1.1, ["Money"] = 7.5 }, Days = 20 },
+                new Launch { Kind = "outpost", To = "Crater", Cost = new() { ["Boost"] = 5.1 }, Days = 34.5 },
+            ],
+            Sites =
+            [
+                new HabSite
+                {
+                    Site = "Crater", Irradiated = true, MonthlyOutput = new() { ["Water"] = 1.5 }, LowestOutput = new() { ["Metals"] = 1 }, HighestOutput = new() { ["Metals"] = 2.5 },
+                    Base = Ref(7, "Base"), BaseOwner = Ref(4, "Us"), Free = false, Outpost = new OutpostPrice { Cost = new() { ["Boost"] = 6.6, ["Money"] = 15.4 }, Days = 34.5 }, Unknown = { "x" },
+                },
+            ],
+            Unknown = { "y" },
+        },
+    ];
+
+    private static List<Org> FilledOrgs() =>
+    [
+        new Org
+        {
+            Id = 9, Name = "Org", Tier = 2, Place = "market", Councilor = Ref(6, "Ann"), Active = true,
+            Cost = new() { ["Money"] = 120 },
+            MonthlyIncome = new() { ["Money"] = 12.5 }, Attributes = new() { ["Persuasion"] = 2, ["Security"] = -1 },
+            PriorityBonuses = new() { ["Economy"] = 0.05 }, ResearchBonuses = new() { ["Energy"] = 0.1 }, MiningBonus = 0.02,
+            Missions = ["Purge"], Project = "Project B", RequiresTraits = ["Loyal"], ProhibitsTraits = [], RequiresNation = "Japan",
+            CanTake = [Ref(6, "Ann")], Unknown = { "x" },
+        },
+    ];
+
+    private static Research FilledResearch() => new()
+    {
+        Techs = { new Tech { DataName = "TechA", Name = "Tech A", Progress = 10, Cost = 100, Leader = Ref(1, "The Resistance"), Contributions = new() { ["The Resistance"] = 10, ["Humanity First"] = 0 }, MyWeight = 3, MyShare = 0.75 } },
+        FinishedTechs = { "TechB" },
+        MyProjects = { new Project { DataName = "Project_A", Name = "Project A", Progress = 1, Cost = 2, MyWeight = 1, MyShare = 0.25, SlotNumber = 1, Paused = false, Completed = false } },
+        ProjectSlots = new() { new ProjectSlot { SlotNumber = 1, OpenedBy = "always", Open = true, Project = "Project_A", NeedsPick = false } },
+        AvailableProjects = { "Project_C" },
+        CompletedProjects = { "Project_B" },
+        VisibleProjects = { "Project_D" },
     };
 
     // Only what the contract requires: every nullable field is null and every inner list empty.

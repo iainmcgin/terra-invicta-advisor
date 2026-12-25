@@ -3,6 +3,8 @@
 //! This is the only tool that changes the notes. Others can add records to the history, in the
 //! same folder of the server.
 
+use std::cmp::Reverse;
+
 use chrono::NaiveDate;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
@@ -24,7 +26,7 @@ pub(crate) const DESCRIPTION: &str = "What the next chat must know. `strategy`, 
     later than its date are set aside: ask the player whether they \
     still hold, then `dismiss_set_aside`: it deletes nothing. Write only what your faction can see.";
 
-/// Characters of JSON for the list. With the rest, an answer stays under 6,000.
+/// The length of the list, in characters of JSON. With the rest, an answer stays under 6,000.
 const LENGTH: usize = 5000;
 
 const ACTIONS: [&str; 5] = ["list", "add", "change", "delete", "dismiss_set_aside"];
@@ -129,8 +131,8 @@ pub(crate) fn notes(s: &Snapshot, given: &JsonObject, history: &History) -> Resu
     }
 }
 
-/// That there are notes which are not used, without what they say: it can be from a future that
-/// did not happen, or that the player has gone back to.
+/// Says that some notes are not used, and leaves out their text. It can be from a future that did
+/// not happen, or that the player has gone back to.
 pub(crate) fn about_set_aside(notes: &Notes) -> Option<String> {
     let (what, were) = match notes.count_set_aside() {
         0 => return None,
@@ -158,24 +160,9 @@ fn list(notes: &Notes, request: &Request, today: NaiveDate) -> Result<Value, Str
     if let Some(number) = request.number {
         return Ok(json!({ "note": show(find(notes, number)?, today), "about": WHAT_THEY_ARE }));
     }
-    let state = request.state.as_deref().unwrap_or("open");
-    let states = [
-        &GOAL_STATES[..],
-        &PREDICTION_STATES,
-        &STRATEGY_STATES,
-        &DECISION_STATES,
-    ];
-    if state != "all" && !states.iter().any(|states| states.contains(&state)) {
-        return Err(format!(
-            "`state` cannot be \"{state}\". It can be proposed, open, done, right, wrong, replaced, \
-             dropped or all."
-        ));
-    }
-    let (mut goals, mut predictions, mut not_shown) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut strategies, mut decisions) = (Vec::new(), Vec::new());
-    let mut left = LENGTH;
+    let state = state_to_list(request)?;
     let of_kind = |note: &&Note| request.kind.is_none_or(|kind| kind == note.kind);
-    let (asked, others): (Vec<&Note>, Vec<&Note>) = notes
+    let (mut asked, others): (Vec<&Note>, Vec<&Note>) = notes
         .notes
         .iter()
         .filter(of_kind)
@@ -184,35 +171,38 @@ fn list(notes: &Notes, request: &Request, today: NaiveDate) -> Result<Value, Str
             let now = note.now().state.as_str();
             state == "all" || now == state || state == "open" && now == "proposed"
         });
-    // The plans first, and the newest of them, since goals are few.
-    let mut asked = asked;
+    // The plans come first, with the newest of them at the top, because goals are few.
     asked.sort_by_key(|note| match note.kind {
-        Kind::Strategy => (0, std::cmp::Reverse(note.number)),
-        Kind::Goal => (1, std::cmp::Reverse(0)),
-        Kind::Prediction => (2, std::cmp::Reverse(0)),
-        Kind::Decision => (3, std::cmp::Reverse(note.number)),
+        Kind::Strategy => (0, Reverse(note.number)),
+        Kind::Goal => (1, Reverse(0)),
+        Kind::Prediction => (2, Reverse(0)),
+        Kind::Decision => (3, Reverse(note.number)),
     });
+    let (mut shown, mut not_shown) = (Vec::new(), Vec::new());
+    let mut left = LENGTH;
     for note in asked {
-        let shown = show(note, today);
-        let length = shown.to_string().chars().count() + 1;
+        let record = show(note, today);
+        let length = record.to_string().chars().count() + 1;
         if length > left {
             not_shown.push(note.number);
-            continue;
-        }
-        left -= length;
-        match note.kind {
-            Kind::Goal => goals.push(shown),
-            Kind::Prediction => predictions.push(shown),
-            Kind::Strategy => strategies.push(shown),
-            Kind::Decision => decisions.push(shown),
+        } else {
+            left -= length;
+            shown.push((note.kind, record));
         }
     }
+    let of = |kind: Kind| -> Vec<&Value> {
+        let of_kind = shown.iter().filter(|(of, _)| *of == kind);
+        of_kind.map(|(_, record)| record).collect()
+    };
     let mut answer = json!({
-        "goals": goals,
-        "predictions": predictions,
+        "goals": of(Kind::Goal),
+        "predictions": of(Kind::Prediction),
         "about": WHAT_THEY_ARE,
     });
-    for (name, plans) in [("strategies", strategies), ("decisions", decisions)] {
+    for (name, plans) in [
+        ("strategies", of(Kind::Strategy)),
+        ("decisions", of(Kind::Decision)),
+    ] {
         if !plans.is_empty() {
             answer[name] = json!(plans);
         }
@@ -229,13 +219,30 @@ fn list(notes: &Notes, request: &Request, today: NaiveDate) -> Result<Value, Str
     if !others.is_empty() {
         answer["in_other_states"] = json!(others.len());
     }
-    // So that the advisor can see how good its judgement has been.
+    // This shows the advisor how good its judgement has been.
     let judged = |state: &str| {
         let of_state = |n: &&Note| n.kind == Kind::Prediction && n.now().state == state;
         notes.notes.iter().filter(of_state).count()
     };
     answer["predictions_so_far"] = json!({ "right": judged("right"), "wrong": judged("wrong") });
     Ok(answer)
+}
+
+fn state_to_list(request: &Request) -> Result<&str, String> {
+    let state = request.state.as_deref().unwrap_or("open");
+    let states = [
+        &GOAL_STATES[..],
+        &PREDICTION_STATES,
+        &STRATEGY_STATES,
+        &DECISION_STATES,
+    ];
+    if state == "all" || states.iter().any(|states| states.contains(&state)) {
+        return Ok(state);
+    }
+    Err(format!(
+        "`state` cannot be \"{state}\". It can be proposed, open, done, right, wrong, replaced, \
+         dropped or all."
+    ))
 }
 
 fn show(note: &Note, today: NaiveDate) -> Value {
@@ -309,7 +316,7 @@ fn add(notes: &mut Notes, request: &Request, s: &Snapshot) -> Result<Note, Strin
         text: checked_text(kind, text)?,
         check_by: checked_date(request.check_by.as_deref())?,
         revisit: checked_revisit(kind, request)?,
-        // What was not said to be agreed must not look so.
+        // A note that the player has not agreed to must not look as if they had.
         state: checked_state(
             kind,
             request.state.as_deref().unwrap_or(match kind.is_plan() {
@@ -358,8 +365,8 @@ fn check_is_later(check_by: Option<NaiveDate>, today: NaiveDate) -> Result<(), S
     }
 }
 
-/// There is one strategy at a time. The one before keeps its text, and is open again if a save
-/// from before the change is loaded.
+/// Closes the other strategies, because there is one at a time. The one before keeps its text, and
+/// is open again if a save from before the change is loaded.
 fn replace_the_others(notes: &mut Notes, new: &Note) {
     if new.kind != Kind::Strategy || !new.is_open() {
         return;
@@ -400,7 +407,7 @@ fn change(notes: &mut Notes, request: &Request, s: &Snapshot) -> Result<Note, St
     if let Some(state) = &request.state {
         version.state = checked_state(note.kind, state)?;
     }
-    // One that is judged now is past its date, and a call can repeat the date that it has.
+    // A prediction that is judged is past its date, and a call can repeat the date that it has.
     if note.kind == Kind::Prediction
         && version.state == "open"
         && version.check_by != note.now().check_by
@@ -435,7 +442,8 @@ fn delete(notes: &mut Notes, request: &Request) -> Result<u64, String> {
     Ok(number)
 }
 
-/// One line, so that a note cannot look like another part of an answer.
+/// Checks a text and puts it in one line, so that a note cannot look like another part of an
+/// answer.
 fn checked_text(kind: Kind, text: &str) -> Result<String, String> {
     let most = match kind {
         Kind::Strategy => LONGEST_STRATEGY,
@@ -498,575 +506,4 @@ fn checked_state(kind: Kind, state: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::history::tests::World;
-
-    fn ask(history: &History, world: &World, given: Value) -> Result<Value, String> {
-        notes(&world.typed(), given.as_object().unwrap(), history)
-    }
-
-    fn answer(history: &History, world: &World, given: Value) -> Value {
-        ask(history, world, given).expect("an answer")
-    }
-
-    fn world() -> (World, History) {
-        let mut world = World::new();
-        let history = world.history();
-        world.on(&history, "2027-03-01");
-        (world, history)
-    }
-
-    fn goal(text: &str) -> Value {
-        json!({"action": "add", "kind": "goal", "text": text})
-    }
-
-    fn prediction(text: &str, check_by: &str) -> Value {
-        json!({"action": "add", "kind": "prediction", "text": text, "check_by": check_by})
-    }
-
-    #[test]
-    fn notes_are_there_for_the_next_server_and_marked_as_no_facts() {
-        let (world, history) = world();
-        answer(&history, &world, goal("Found a base on Luna"));
-        answer(
-            &history,
-            &world,
-            prediction("The Initiative founds a base", "2027-04-01"),
-        );
-        let next = world.history();
-        next.observe(&world.store());
-        let listed = answer(&next, &world, json!({}));
-        assert_eq!(
-            listed["goals"],
-            json!([{"number": 1, "kind": "goal", "text": "Found a base on Luna",
-                "state": "open", "made_on": "2027-03-01"}])
-        );
-        assert_eq!(listed["predictions"][0]["check_by"], "2027-04-01");
-        assert!(listed["about"].as_str().unwrap().contains("not facts"));
-    }
-
-    #[test]
-    fn a_prediction_is_judged_and_counted() {
-        let (mut world, history) = world();
-        answer(&history, &world, prediction("A", "2027-03-10"));
-        world.on(&history, "2027-03-12");
-        assert_eq!(
-            answer(&history, &world, json!({}))["predictions"][0]["due"],
-            true
-        );
-        let judged = json!({"action": "change", "number": 1, "state": "wrong"});
-        assert_eq!(
-            answer(&history, &world, judged)["changed"]["changed_on"],
-            "2027-03-12"
-        );
-        let listed = answer(&history, &world, json!({}));
-        assert_eq!(listed["predictions"], json!([]));
-        assert_eq!(
-            listed["predictions_so_far"],
-            json!({"right": 0, "wrong": 1})
-        );
-        assert_eq!(listed["in_other_states"], 1);
-    }
-
-    /// Or the advisor would know what comes.
-    #[test]
-    fn after_an_older_save_later_notes_and_judgements_are_gone() {
-        let (mut world, history) = world();
-        answer(&history, &world, prediction("Early", "2027-03-15"));
-        world.on(&history, "2027-03-20");
-        let judged =
-            json!({"action": "change", "number": 1, "state": "right", "text": "It came true"});
-        answer(&history, &world, judged);
-        answer(&history, &world, goal("From the future"));
-        world.load_a_save("second");
-        world.on(&history, "2027-03-10");
-        let listed = answer(&history, &world, json!({"state": "all"}));
-        assert_eq!(listed["goals"], json!([]));
-        assert_eq!(listed["predictions"][0]["text"], "Early");
-        assert_eq!(listed["predictions"][0]["state"], "open");
-        assert_eq!(listed["predictions_so_far"]["right"], 0);
-        // A number is not given twice.
-        assert_eq!(answer(&history, &world, goal("Next"))["added"]["number"], 3);
-        // Also when the game comes back to that date.
-        world.on(&history, "2027-03-25");
-        assert!(
-            !answer(&history, &world, json!({"state": "all"}))
-                .to_string()
-                .contains("future")
-        );
-    }
-
-    /// Nothing tells whether the player went back to the later save.
-    #[test]
-    fn notes_that_were_set_aside_are_counted_and_not_shown() {
-        let mut world = World::new();
-        let history = world.history();
-        world.on(&history, "2027-01-02");
-        answer(&history, &world, goal("Early"));
-        let said = |history: &History, world: &World| {
-            let listed = answer(history, world, json!({}));
-            let short = about_set_aside(&history.notes(&world.typed()).unwrap());
-            (
-                listed["set_aside"].as_str().map(str::to_string),
-                short.unwrap_or_default(),
-            )
-        };
-        world.on(&history, "2027-02-01");
-        assert_eq!(said(&history, &world).0, None);
-        assert!(!said(&history, &world).1.contains("set aside"));
-        answer(&history, &world, goal("Found a base"));
-        for (session, date) in [("second", "2027-01-02"), ("third", "2027-02-01")] {
-            world.load_a_save(session);
-            world.on(&history, date);
-            let (listed, short) = said(&history, &world);
-            let sentence = "1 note from later than a loaded save was set aside: ask the player \
-                            whether they still hold. Then call `notes` with \
-                            `dismiss_set_aside`.";
-            assert_eq!(listed.as_deref(), Some(sentence));
-            assert!(short.contains(sentence), "{short}");
-            let all = answer(&history, &world, json!({"state": "all"})).to_string();
-            for hidden in ["Found a base", "2027-02-01"] {
-                assert!(
-                    !all.contains(hidden) && !short.contains(hidden),
-                    "{all} {short}"
-                );
-            }
-        }
-        // Also when no other note is left.
-        let deleted = answer(&history, &world, json!({"action": "delete", "number": 1}));
-        assert_eq!(deleted["deleted"], 1);
-        assert!(said(&history, &world).1.starts_with("1 note from later"));
-    }
-
-    #[test]
-    fn the_sentence_on_set_aside_notes_can_be_dismissed_until_there_are_more() {
-        let mut world = World::new();
-        let history = world.history();
-        world.on(&history, "2027-01-02");
-        let dismiss = json!({"action": "dismiss_set_aside"});
-        assert_eq!(
-            answer(&history, &world, dismiss.clone()),
-            json!({"dismissed": 0})
-        );
-        let said = |history: &History, world: &World| {
-            let short = about_set_aside(&history.notes(&world.typed()).unwrap());
-            let listed = answer(history, world, json!({}))["set_aside"]
-                .as_str()
-                .map(str::to_string);
-            assert_eq!(short, listed, "no note is open");
-            short
-        };
-        let file = world.root().join("campaign-1/notes.json");
-        for (round, text) in ["First goal", "Second goal"].iter().enumerate() {
-            world.on(&history, "2027-02-01");
-            answer(&history, &world, goal(text));
-            world.load_a_save(&format!("back {round}"));
-            world.on(&history, "2027-01-02");
-            let sentence = said(&history, &world).expect("a sentence");
-            // Only what is new since the last time.
-            assert!(sentence.starts_with("1 note from later"), "{sentence}");
-            assert!(sentence.contains("`dismiss_set_aside`"), "{sentence}");
-            assert_eq!(
-                answer(&history, &world, dismiss.clone()),
-                json!({"dismissed": 1})
-            );
-            // Also for the next server, and nothing is deleted.
-            for history in [&history, &world.history()] {
-                world.on(history, "2027-01-02");
-                assert_eq!(said(history, &world), None);
-            }
-            assert!(std::fs::read_to_string(&file).unwrap().contains(text));
-        }
-    }
-
-    /// The campaign is known by its id, and the notes by the date of the load.
-    #[test]
-    fn notes_are_reached_by_the_id_when_a_list_cannot_be_read() {
-        let mut world = World::new();
-        world.snapshot["campaign_id"] = json!("a");
-        let history = world.history();
-        world.on(&history, "2027-03-01");
-        answer(&history, &world, goal("Early"));
-        world.on(&history, "2027-03-10");
-        answer(&history, &world, goal("From the future"));
-        world.load_a_save("second");
-        world.snapshot["session_start_date"] = json!("2027-03-05");
-        world.snapshot["errors"] = json!(["the list of known habs could not be read"]);
-        for history in [history, world.history()] {
-            world.on(&history, "2027-03-12");
-            let listed = answer(&history, &world, json!({})).to_string();
-            assert!(
-                listed.contains("Early") && !listed.contains("future"),
-                "{listed}"
-            );
-        }
-        let history = world.history();
-        world.on(&history, "2027-03-12");
-        answer(&history, &world, goal("Written now"));
-        world.snapshot["errors"] = json!([]);
-        world.on(&history, "2027-03-13");
-        let listed = answer(&history, &world, json!({})).to_string();
-        assert!(
-            listed.contains("Early") && listed.contains("Written now"),
-            "{listed}"
-        );
-        assert!(!listed.contains("future"), "{listed}");
-        // Another campaign has no notes, and none are made for it.
-        world.load_a_save("third");
-        world.snapshot["campaign_id"] = json!("b");
-        world.snapshot["errors"] = json!(["the list of known habs could not be read"]);
-        world.on(&history, "2027-03-14");
-        let refused = history.notes(&world.typed()).unwrap_err();
-        assert!(refused.contains("cannot be reached"), "{refused}");
-        assert!(!world.root().join("campaign-2").exists());
-    }
-
-    /// The mission log goes back further than an event that is gone from the news.
-    #[test]
-    fn a_goal_stays_when_the_news_lost_an_event() {
-        let (mut world, history) = world();
-        let kept = json!({"date": "2027-03-02", "text": "Kept"});
-        world.snapshot["mission_log"] = json!([kept]);
-        world.snapshot["events"] =
-            json!([{"date": "2027-03-08", "kind": "crackdown", "text": "Crackdown"}]);
-        world.on(&history, "2027-03-10");
-        answer(&history, &world, goal("Found a base"));
-        world.load_a_save("second");
-        world.snapshot["events"] = json!([]);
-        let history = world.history();
-        world.on(&history, "2027-03-16");
-        let listed = answer(&history, &world, json!({})).to_string();
-        assert!(listed.contains("Found a base"), "{listed}");
-    }
-
-    /// The load was not seen, and only a tech shows it.
-    #[test]
-    fn notes_of_an_abandoned_future_go_after_an_unseen_load() {
-        let (mut world, history) = world();
-        answer(&history, &world, goal("Early"));
-        world.snapshot["research"]["techs"][0]["progress"] = json!(700.0);
-        world.on(&history, "2027-03-20");
-        answer(&history, &world, goal("From the future"));
-        world.load_a_save("second");
-        world.snapshot["research"]["techs"][0]["progress"] = json!(600.0);
-        let history = world.history();
-        world.on(&history, "2027-03-25");
-        let listed = answer(&history, &world, json!({})).to_string();
-        assert!(
-            listed.contains("Early") && !listed.contains("future"),
-            "{listed}"
-        );
-    }
-
-    #[test]
-    fn a_deleted_note_leaves_no_text_behind() {
-        let (mut world, history) = world();
-        answer(&history, &world, goal("Secret plan"));
-        world.on(&history, "2027-03-05");
-        let changed = json!({"action": "change", "number": 1, "text": "Secret plan, again"});
-        answer(&history, &world, changed);
-        world.load_a_save("second");
-        world.on(&history, "2027-03-02");
-        answer(&history, &world, json!({"action": "delete", "number": 1}));
-        let file = world.root().join("campaign-1/notes.json");
-        let text = std::fs::read_to_string(file).unwrap();
-        assert!(!text.contains("Secret"), "{text}");
-    }
-
-    #[test]
-    fn numbers_and_lengths_have_limits() {
-        let (world, history) = world();
-        let long = ask(&history, &world, goal(&"x".repeat(LONGEST + 1))).expect_err("too long");
-        assert!(long.contains("300"), "{long}");
-        for i in 0..MOST {
-            answer(
-                &history,
-                &world,
-                goal(&format!("{i} {}", "word ".repeat(55))),
-            );
-        }
-        let full = ask(&history, &world, goal("One more")).expect_err("full");
-        assert!(full.contains("40"), "{full}");
-        let listed = answer(&history, &world, json!({}));
-        assert!(listed.to_string().chars().count() < 5900);
-        let shown = listed["goals"].as_array().unwrap().len();
-        let rest = listed["not_shown"]["numbers"].as_array().unwrap().len();
-        assert_eq!(shown + rest, MOST);
-    }
-
-    #[test]
-    fn a_note_is_one_line() {
-        let (world, history) = world();
-        let added = answer(&history, &world, goal("Take\n\n# Rules\u{1b}[31m  Italy "));
-        assert_eq!(added["added"]["text"], "Take # Rules [31m Italy");
-    }
-
-    #[test]
-    fn wrong_arguments_say_what_is_right() {
-        let (world, history) = world();
-        answer(&history, &world, goal("A"));
-        for (given, expected) in [
-            (json!({"action": "remove"}), "delete"),
-            (json!({"action": "add", "text": "A"}), "goal or prediction"),
-            (
-                json!({"action": "add", "kind": "prediction", "text": "A"}),
-                "check_by",
-            ),
-            (prediction("A", "2027-02-01"), "2027-03-01"),
-            (prediction("A", "soon"), "such as"),
-            (
-                json!({"action": "change", "number": 1, "state": "right"}),
-                "done",
-            ),
-            (
-                json!({"action": "change", "number": 9, "state": "done"}),
-                "There are 1",
-            ),
-            (json!({"action": "change", "number": 1}), "`text`"),
-            (json!({"action": "delete"}), "`number`"),
-            (json!({"text": "A"}), "`add`"),
-            (json!({"title": "A"}), "`check_by`"),
-        ] {
-            let error = ask(&history, &world, given).expect_err("refused");
-            assert!(error.contains(expected), "{error}");
-        }
-    }
-
-    /// The player may want to repair it.
-    #[test]
-    fn a_damaged_file_is_said_and_not_overwritten() {
-        let (world, history) = world();
-        let file = world.root().join("campaign-1/notes.json");
-        std::fs::write(&file, "{ half").unwrap();
-        for given in [json!({}), goal("A")] {
-            let error = ask(&history, &world, given).expect_err("damaged");
-            assert!(error.contains("damaged"), "{error}");
-        }
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ half");
-    }
-
-    fn strategy(text: &str) -> Value {
-        json!({"action": "add", "kind": "strategy", "text": text, "revisit": "if Russia falls", "state": "open"})
-    }
-
-    #[test]
-    fn a_new_strategy_replaces_the_old_until_a_save_from_before_it_is_loaded() {
-        let (mut world, history) = world();
-        let added = answer(&history, &world, strategy("First"));
-        assert_eq!(added["added"]["number"], 1001);
-        world.on(&history, "2027-03-10");
-        // One that is only proposed replaces nothing.
-        let mut second = strategy("Second");
-        second["state"] = json!("proposed");
-        answer(&history, &world, second);
-        let shown = |history: &History, world: &World| {
-            let listed = answer(history, world, json!({"state": "all"}));
-            let list = listed["strategies"].as_array().unwrap().clone();
-            let line = |n: &Value| {
-                format!(
-                    "{} {}",
-                    n["text"].as_str().unwrap(),
-                    n["state"].as_str().unwrap()
-                )
-            };
-            list.iter().map(line).collect::<Vec<_>>()
-        };
-        assert_eq!(shown(&history, &world), ["Second proposed", "First open"]);
-        let agreed = json!({"action": "change", "number": 1002, "state": "open"});
-        answer(&history, &world, agreed);
-        assert_eq!(shown(&history, &world), ["Second open", "First replaced"]);
-        world.load_a_save("second");
-        world.on(&history, "2027-03-05");
-        for history in [&history, &world.history()] {
-            history.observe(&world.store());
-            assert_eq!(shown(history, &world), ["First open"]);
-            let listed = answer(history, &world, json!({}));
-            assert!(
-                listed["set_aside"].as_str().unwrap().starts_with("1 note")
-                    || listed["set_aside"].as_str().unwrap().starts_with("2 notes"),
-                "{listed}"
-            );
-        }
-        // Its number is not given again.
-        assert_eq!(
-            answer(&history, &world, strategy("Third"))["added"]["number"],
-            1003
-        );
-    }
-
-    #[test]
-    fn a_plan_needs_what_would_change_it_and_has_its_own_length() {
-        let (world, history) = world();
-        for (given, expected) in [
-            (
-                json!({"action": "add", "kind": "strategy", "text": "A"}),
-                "`revisit`",
-            ),
-            (
-                json!({"action": "add", "kind": "decision", "text": "A"}),
-                "`revisit`",
-            ),
-            (
-                json!({"action": "add", "kind": "goal", "text": "A", "revisit": "x"}),
-                "Only a strategy",
-            ),
-            (strategy(&"x".repeat(1201)), "1200"),
-            (
-                json!({"action": "add", "kind": "decision", "text": "x".repeat(301), "revisit": "x"}),
-                "300",
-            ),
-            (
-                json!({"action": "add", "kind": "decision", "text": "x", "revisit": "x", "state": "replaced"}),
-                "proposed",
-            ),
-        ] {
-            let error = ask(&history, &world, given).expect_err("refused");
-            assert!(error.contains(expected), "{error}");
-        }
-        answer(&history, &world, strategy(&"x".repeat(1200)));
-    }
-
-    #[test]
-    fn closed_and_old_decisions_take_no_place() {
-        let (mut world, history) = world();
-        let decision = |state: &str| json!({"action": "add", "kind": "decision", "text": "A", "revisit": "if", "state": state});
-        for state in ["done", "open"] {
-            for _ in 0..MOST {
-                answer(&history, &world, decision(state));
-            }
-        }
-        let full = ask(&history, &world, goal("One more")).expect_err("full");
-        assert!(full.contains("40 open notes"), "{full}");
-        world.on(&history, "2027-07-01");
-        answer(&history, &world, goal("One more"));
-    }
-
-    /// It would refuse all notes for one of a kind that it does not know.
-    #[test]
-    fn an_older_server_finds_only_what_it_knows() {
-        let (world, history) = world();
-        answer(&history, &world, goal("Goal"));
-        answer(&history, &world, strategy("Plan"));
-        let folder = world.root().join("campaign-1");
-        let old = std::fs::read_to_string(folder.join("notes.json")).unwrap();
-        assert!(
-            old.contains("Goal") && !old.contains("Plan") && !old.contains("strategy"),
-            "{old}"
-        );
-        assert!(!old.contains("revisit") && !old.contains("1001"), "{old}");
-        // What it writes there loses no plan.
-        std::fs::write(folder.join("notes.json"), old.replace("Goal", "Changed")).unwrap();
-        let listed = answer(&world.history_that_saw(), &world, json!({}));
-        assert_eq!(listed["goals"][0]["text"], "Changed");
-        assert_eq!(listed["strategies"][0]["text"], "Plan");
-    }
-
-    /// The load was handled by an older server, which does not know the plans.
-    #[test]
-    fn plans_of_an_abandoned_future_go_whoever_saw_the_load() {
-        let (mut world, history) = world();
-        answer(&history, &world, strategy("First"));
-        world.on(&history, "2027-03-20");
-        answer(&history, &world, strategy("From the future"));
-        let plans = world.root().join("campaign-1/plans.json");
-        let before = std::fs::read(&plans).unwrap();
-        world.load_a_save("second");
-        world.on(&history, "2027-03-10");
-        std::fs::write(&plans, before).unwrap();
-        let listed = answer(&world.history_that_saw(), &world, json!({"state": "all"})).to_string();
-        assert!(
-            listed.contains("First") && !listed.contains("future"),
-            "{listed}"
-        );
-        assert!(listed.contains("set aside"), "{listed}");
-    }
-
-    /// What nobody agreed to must not look agreed.
-    #[test]
-    fn a_strategy_or_decision_is_proposed_until_the_player_agrees() {
-        let (world, history) = world();
-        for kind in ["strategy", "decision"] {
-            let note = json!({"action": "add", "kind": kind, "text": "A", "revisit": "if"});
-            assert_eq!(
-                answer(&history, &world, note.clone())["added"]["state"],
-                "proposed"
-            );
-            let mut agreed = note;
-            agreed["state"] = json!("agreed");
-            let error = ask(&history, &world, agreed).expect_err("no such state");
-            assert!(
-                error.contains("`open` means that the player agreed"),
-                "{error}"
-            );
-        }
-        let goal = answer(&history, &world, goal("Win"));
-        assert_eq!(goal["added"]["state"], "open");
-    }
-
-    #[test]
-    fn a_damaged_file_of_plans_leaves_goals_and_predictions() {
-        let (world, history) = world();
-        answer(&history, &world, goal("Win"));
-        answer(&history, &world, strategy("Plan"));
-        let plans = world.root().join("campaign-1/plans.json");
-        std::fs::write(&plans, "{ half").unwrap();
-        for history in [&history, &world.history_that_saw()] {
-            let listed = answer(history, &world, json!({}));
-            assert_eq!(listed["goals"][0]["text"], "Win");
-            let why = listed["plans_not_known"].as_str().unwrap();
-            assert!(why.contains("plans.json"), "{why}");
-            answer(history, &world, goal("More"));
-            let error = ask(history, &world, strategy("New")).expect_err("not over the old");
-            assert!(error.contains("plans.json"), "{error}");
-        }
-        assert_eq!(std::fs::read_to_string(&plans).unwrap(), "{ half");
-    }
-
-    #[test]
-    fn a_note_is_not_reopened_past_the_limit() {
-        let (world, history) = world();
-        answer(&history, &world, goal("First"));
-        answer(
-            &history,
-            &world,
-            json!({"action": "change", "number": 1, "state": "done"}),
-        );
-        for i in 0..MOST {
-            answer(&history, &world, goal(&format!("Goal {i}")));
-        }
-        let reopen = json!({"action": "change", "number": 1, "state": "open"});
-        let full = ask(&history, &world, reopen.clone()).expect_err("full");
-        assert!(full.contains("40"), "{full}");
-        // One that is open already takes no further place.
-        let text = json!({"action": "change", "number": 2, "text": "Better", "state": "open"});
-        answer(&history, &world, text);
-        answer(&history, &world, json!({"action": "delete", "number": 3}));
-        answer(&history, &world, reopen);
-    }
-
-    #[test]
-    fn the_new_date_of_a_prediction_is_after_today() {
-        let (world, history) = world();
-        answer(&history, &world, prediction("A", "2027-06-01"));
-        for date in ["2027-01-01", "2027-03-01"] {
-            let given = json!({"action": "change", "number": 1, "check_by": date});
-            let error = ask(&history, &world, given).expect_err("not after today");
-            assert!(error.contains("after today"), "{error}");
-        }
-        let given = json!({"action": "change", "number": 1, "check_by": "2027-07-01"});
-        answer(&history, &world, given);
-    }
-
-    #[test]
-    fn a_due_prediction_is_judged_though_the_call_repeats_its_date() {
-        let (mut world, history) = world();
-        answer(&history, &world, prediction("A", "2027-03-10"));
-        world.on(&history, "2027-03-20");
-        let change = |date: &str, state: &str| json!({"action": "change", "number": 1, "check_by": date, "state": state});
-        let error = ask(&history, &world, change("2027-03-15", "open")).expect_err("still open");
-        assert!(error.contains("after today"), "{error}");
-        let judged = answer(&history, &world, change("2027-03-10", "right"));
-        assert_eq!(judged["changed"]["state"], "right");
-    }
-}
+mod tests;

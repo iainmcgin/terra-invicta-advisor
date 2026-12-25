@@ -11,7 +11,7 @@ These steps are for the Steam version on Windows, with the server built using WS
 You need, in WSL2:
 
 - The .NET SDK in exactly the version that `global.json` names, Rust 1.89 or later, Python 3, and a recent [`just`](https://just.systems).
-- Terra Invicta, installed. The build only reads its files. Without it, set `REFS=ref` as above.
+- Terra Invicta, installed. The build only reads its files. Without it, build against `ref/`, as the introduction describes.
 - Unity Mod Manager 0.34.2, unpacked in this folder. Run this from the root of this repository:
 
 ```sh
@@ -63,7 +63,7 @@ Documents inside OneDrive, so find the folder first:
 ls -d "/mnt/c/Users/$WINUSER/"{,OneDrive/}Documents/"My Games/TerraInvicta/Saves" 2>/dev/null
 ```
 
-If it prints nothing, the game may save elsewhere. Do not go on without a backup. If it prints two,
+If there is no output, the game possibly saves elsewhere. Do not go on without a backup. If it prints two,
 use the one with your newest saves. Put it in the first line here:
 
 ```sh
@@ -86,7 +86,7 @@ In Windows, open that folder and run `UnityModManager.exe`. If a green button sa
 "Download" and a version number, do not click it: these steps are for 0.34.2.
 Choose **Terra Invicta**, check the game folder, choose **DoorstopProxy**, and click **Install**.
 
-With DoorstopProxy it changes none of the game's own files. It adds these to the game folder:
+With DoorstopProxy it leaves the game's own files as they are. It adds these to the game folder:
 
 | Added | What it is |
 |---|---|
@@ -109,7 +109,7 @@ Outside the game folder:
   `Path`, which say where you unpacked it.
 - **Network:** each time you start `UnityModManager.exe`, it pings 8.8.8.8 to see whether it is online,
   then fetches a file from raw.githubusercontent.com that names the newest version. In the game it
-  pings 8.8.8.8 about once a day. It then asks for updates to mods that name an address. This mod names none.
+  pings 8.8.8.8 about once a day. It then asks for updates to mods that give an address. This mod does not give one.
 - **Firewall:** under "Reset firewall rules" are two buttons that delete Windows Firewall rules, for the
   game and for the manager. They act only if you click them. Do not.
 

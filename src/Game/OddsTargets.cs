@@ -4,7 +4,7 @@ using TerraInvictaAdvisor.Core;
 
 namespace TerraInvictaAdvisor
 {
-    // What OddsSource shares with the collectors, above all their rule for fleets without a name.
+    // What OddsSource shares with the collectors, mainly their rule for fleets without a name.
     internal static partial class Collectors
     {
         internal static string CurrentDate()

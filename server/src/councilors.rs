@@ -10,11 +10,11 @@ use crate::orgs::{self, compact};
 use crate::query::rounded;
 use crate::unidentified::{Other, of_councilor};
 
-/// What is left out unless it is asked for.
+/// The parts that are left out unless `include` names them.
 pub(crate) const PARTS: [&str; 3] = ["augmentations", "missions", "orgs"];
 
-/// The player's councilors and known others, or those of one faction. `odds` are only for the
-/// numbers that unidentified ones have there.
+/// Returns the player's councilors and known others, or those of one faction. `odds` serve only for
+/// the numbers that unidentified councilors have there.
 pub(crate) fn get_councilors(
     s: &Snapshot,
     faction: Option<&str>,
@@ -40,21 +40,8 @@ pub(crate) fn get_councilors(
             true => orgs::by_place(s),
             false => orgs_in_short(s),
         };
-        let left: Vec<_> = PARTS
-            .iter()
-            .filter(|part| !include.contains(part))
-            .collect();
-        if !left.is_empty() {
-            let left: Vec<String> = left
-                .iter()
-                .map(|part| match **part {
-                    "orgs" => "`orgs` (also their requirements, and those that none of \
-                    yours can take)"
-                        .to_string(),
-                    part => format!("`{part}` of your councilors"),
-                })
-                .collect();
-            answer["left_out"] = json!(format!("In full by `include`: {}.", left.join(", ")));
+        if let Some(left_out) = left_out(include) {
+            answer["left_out"] = json!(left_out);
         }
     }
     // The filter keeps those who may belong to it.
@@ -86,6 +73,18 @@ pub(crate) fn get_councilors(
     Ok(answer)
 }
 
+fn left_out(include: &[&str]) -> Option<String> {
+    let parts = PARTS.into_iter().filter(|part| !include.contains(part));
+    let parts: Vec<String> = parts
+        .map(|part| match part {
+            "orgs" => "`orgs` (also their requirements, and those that none of yours can take)"
+                .to_string(),
+            part => format!("`{part}` of your councilors"),
+        })
+        .collect();
+    (!parts.is_empty()).then(|| format!("In full by `include`: {}.", parts.join(", ")))
+}
+
 fn own(councilor: &Councilor, include: &[&str]) -> Value {
     let mut record = with_offers(councilor);
     remove(&mut record, &["is_mine", "faction"]);
@@ -107,8 +106,8 @@ fn own(councilor: &Councilor, include: &[&str]) -> Value {
     record
 }
 
-/// How many offers there are, those that can be paid now, and what the next price in XP buys:
-/// it can be better to wait for that than to spend now.
+/// Returns how many offers there are, those that the present stock can pay, and what the next price
+/// in XP buys. It can be better to wait for that than to spend at once.
 fn upgrades(councilor: &Councilor) -> Option<Value> {
     let offers = councilor.augmentations.as_ref()?;
     let mut upgrades = json!({ "offered": offers.len() });
@@ -165,7 +164,7 @@ fn upgrades(councilor: &Councilor) -> Option<Value> {
     Some(upgrades)
 }
 
-/// Such as "Persuasion or Command": the points have one price.
+/// Joins attributes with one price, such as "Persuasion or Command".
 fn attributes(points: &[&Augmentation]) -> String {
     let names: Vec<&str> = points
         .iter()
@@ -183,13 +182,14 @@ fn trait_change(offer: &Augmentation) -> String {
     gains.chain(loses).collect::<Vec<_>>().join(", ")
 }
 
-/// The price besides the XP.
+/// Returns the price of an offer besides the XP.
 fn resources(offer: &Augmentation) -> impl Iterator<Item = String> {
     let cost = offer.cost.iter().filter(|(_, x)| **x != 0.0);
     cost.map(|(resource, x)| format!("{} {resource}", rounded(*x)))
 }
 
-/// One of another faction: a field that is not there is in `unknown`, or none.
+/// Returns a councilor of another faction. A field that is not there is in `unknown`, or there is
+/// none.
 fn other(councilor: &Councilor) -> Value {
     let mut record = json!(councilor);
     remove(&mut record, &["is_mine"]);
@@ -197,8 +197,8 @@ fn other(councilor: &Councilor) -> Value {
     record
 }
 
-/// One that the player cannot identify, such as "-3: in Athens; target -1002 in
-/// `evaluate_mission`".
+/// Returns a line for a councilor that the player cannot identify, such as "-3: in Athens; target
+/// -1002 in `evaluate_mission`".
 fn line(s: &Snapshot, odds: Option<&Odds>, councilor: &Councilor) -> String {
     let mut parts = Vec::new();
     if let Some(place) = &councilor.location {
@@ -224,7 +224,7 @@ fn line(s: &Snapshot, odds: Option<&Odds>, councilor: &Councilor) -> String {
     format!("{}: {}", councilor.id, parts.join("; "))
 }
 
-/// The orgs without a councilor. Those of the councilors are in their records, by name.
+/// Returns the orgs without a councilor. Those of the councilors are in their records, by name.
 fn orgs_in_short(s: &Snapshot) -> Value {
     let Some(orgs) = &s.orgs else {
         return json!(mod_version::section_not_known(s));
@@ -254,14 +254,14 @@ fn orgs_in_short(s: &Snapshot) -> Value {
     answer
 }
 
-/// Such as "+2".
+/// Writes a number with its sign, such as "+2".
 fn signed(x: f64) -> String {
     let sign = if x > 0.0 { "+" } else { "" };
     format!("{sign}{}", rounded(x))
 }
 
-/// Such as "Lakeside Mercantile Group, tier 2: 35 Influence + 240 Money; brings a month
-/// -1 Influence, 18 Money; Persuasion +2; missions: Purge; for anyone of yours".
+/// Returns an org in a line, such as "Lakeside Mercantile Group, tier 2: 35 Influence + 240 Money;
+/// brings a month -1 Influence, 18 Money; Persuasion +2; missions: Purge; for anyone of yours".
 fn org_line(s: &Snapshot, org: &Org) -> String {
     let cost = org.cost.iter().flatten().filter(|(_, x)| **x != 0.0);
     let cost: Vec<String> = cost.map(|(r, x)| format!("{} {r}", rounded(*x))).collect();

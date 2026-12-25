@@ -1,8 +1,8 @@
 //! What other factions answered in the trade window, with what the price depended on then.
 //!
-//! The window answers while the player changes the table, and each answer says something of what
-//! is hidden. A file of JSON lines, and one of its own because an older server counts a line that
-//! it does not know as damage.
+//! The window answers while the player changes the table, and each answer tells something about
+//! what is hidden. They are JSON lines in a file of their own, because an older server counts a
+//! line that it does not know as damage.
 
 use std::io;
 use std::time::{Duration, Instant};
@@ -17,9 +17,9 @@ use super::timeline::{Fate, Timeline};
 use crate::contract::{Deal, DealItem, Log, Org, Ref, Screen, Snapshot, Trade, TradeSide};
 use crate::trade_window::Standing;
 
-/// Raise it when an older server would misread the file.
+/// The format of the file. Raise it when an older server would misread the file.
 const FORMAT: i64 = 1;
-/// The mod writes a completed trade into its log within some seconds.
+/// How long the log can take to show a completed trade. The mod writes it within some seconds.
 const CLOSES: Duration = Duration::from_secs(60);
 
 /// A deal that was on the table, and what they said.
@@ -30,7 +30,7 @@ pub(crate) struct Answer {
     pub faction: Ref,
     pub give: Vec<DealItem>,
     pub get: Vec<DealItem>,
-    /// Those in the deal, of both sides.
+    /// The orgs in the deal, of both sides.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub orgs: Vec<Org>,
     pub accepts: bool,
@@ -44,18 +44,20 @@ enum Line {
     Answer(Box<Answer>),
 }
 
-/// Those that are remembered, oldest first.
+/// The answers that are remembered, oldest first.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Answers {
     pub all: Vec<Answer>,
-    /// Why they are not kept now or cannot be read, in a sentence.
+    /// Why the answers are not kept or cannot be read, in a sentence.
     pub problem: Option<String>,
 }
 
 impl Answer {
-    /// `None`: what lies on the table says nothing of a price. That is so for an offer of their
-    /// own, for which `DiplomacyController.EvaluateTrade` enables the button without a look at
-    /// what it is worth to them, and if the file does not say whose offer it is.
+    /// Returns the answer to what lies on the table, or `None` if it is no evidence of a price.
+    ///
+    /// An offer of their own is none: `DiplomacyController.EvaluateTrade` enables the button
+    /// without a look at what it is worth to them. The same goes for a file that does not say whose
+    /// offer it is.
     fn of(screen: &Screen, s: &Snapshot) -> Option<Self> {
         let trade = screen
             .trade
@@ -67,7 +69,7 @@ impl Answer {
             return None;
         }
         let offers = trade.offers.as_ref()?;
-        // An amount is empty: the button keeps the answer to the table before.
+        // An amount is empty: the button still shows the answer to the table before.
         if offers.mine.limits.is_none() || offers.theirs.limits.is_none() {
             return None;
         }
@@ -101,7 +103,7 @@ impl Answer {
         self.faction.id == deal.faction.id && self.give == deal.give && self.get == deal.get
     }
 
-    /// A second look at the same on the same day tells nothing new.
+    /// Returns whether `other` is the same answer on the same day, so that one of them is enough.
     fn repeats(&self, other: &Self) -> bool {
         self.date == other.date
             && self.faction.id == other.faction.id
@@ -110,7 +112,7 @@ impl Answer {
             && self.accepts == other.accepts
     }
 
-    /// Whether the mod's log has it as a trade that was made.
+    /// Returns whether the mod's log has the deal as a trade that was made.
     fn was_made(&self, log: &Log) -> bool {
         let trades = log.entries.iter();
         let mut trades = trades.filter_map(|entry| Some((entry.date, entry.trade.as_ref()?)));
@@ -120,31 +122,31 @@ impl Answer {
     }
 }
 
-/// What lies on the table, until it is written down.
+/// Follows what lies on the table, until it is written down.
 #[derive(Default)]
 pub(super) struct Watch {
     now: Option<Table>,
-    /// They agreed to it, and it was gone before a second read had it. The last table of its
-    /// window, so a trade that was made can only be this one.
+    /// An answer to which they agreed, and that was gone before a second read had it. It was the
+    /// last table of its window, so a trade that was made can only be this one.
     closed: Option<(Answer, Instant)>,
     due: Vec<Answer>,
     /// The table of the last read, whatever it was.
     last: Option<Deal>,
-    /// An org left its faction while it was on the table, and nothing changed since.
-    /// `RevalidateOrgsInTrade` judges the table with it, and then takes it off.
+    /// Whether an org left its faction while it was on the table, and nothing changed since.
+    /// `RevalidateOrgsInTrade` judges the table with that org, and then takes it off.
     lost_an_org: bool,
-    /// The window is open.
+    /// Whether the window is open.
     pub is_open: bool,
 }
 
 struct Table {
     answer: Answer,
-    /// A second read had it too.
+    /// Whether a second read had it too.
     stayed: bool,
 }
 
 impl Watch {
-    /// For each new `screen.dat`, which the mod writes once a second.
+    /// Takes in a new `screen.dat`, which the mod writes once a second.
     pub fn look(&mut self, screen: &Screen, s: Option<&Snapshot>) {
         self.is_open = screen.trade.is_some();
         self.look_for_a_lost_org(screen.trade.as_ref());
@@ -155,7 +157,8 @@ impl Watch {
             && before.answer.session == answer.session
             && before.answer.repeats(answer)
         {
-            // The newer one: just after a window opens, its list can still have the whole stock.
+            // The newer one counts: just after a window opens, its list can still have the whole
+            // stock.
             if !before.stayed {
                 self.queue(answer.clone());
             }
@@ -198,7 +201,8 @@ impl Watch {
         });
     }
 
-    /// One that waits already, since the file cannot be written, waits once.
+    /// Adds an answer to those that are due. If the file cannot be written, the same answer still
+    /// waits only once.
     fn queue(&mut self, answer: Answer) {
         let is_same = |due: &Answer| due.session == answer.session && due.repeats(&answer);
         if !self.due.iter().any(is_same) {
@@ -206,12 +210,12 @@ impl Watch {
         }
     }
 
-    /// Time goes by.
+    /// Gives up on the closed table after `CLOSES`.
     pub fn pass(&mut self) {
         self.closed.take_if(|(_, since)| since.elapsed() >= CLOSES);
     }
 
-    /// A trade that was made counts as accepted.
+    /// Queues the closed table as accepted if the log has it as a trade that was made.
     fn close(&mut self, log: Option<&Log>) {
         let Some(log) = log else { return };
         if let Some((answer, _)) = self.closed.take_if(|(answer, _)| answer.was_made(log)) {
@@ -246,7 +250,7 @@ impl Memory {
         })
     }
 
-    /// Without those of a future that was given up, or perhaps was.
+    /// Returns the answers, without those of a future that was given up, or perhaps was.
     pub fn answers(&self, timeline: &Timeline) -> Answers {
         if self.is_too_new() {
             return Answers::not_read("their file is from a newer server");
@@ -297,7 +301,7 @@ impl Memory {
 }
 
 impl Answers {
-    /// What was written before can still be read.
+    /// Notes why the file cannot be written. What was written before can still be read.
     pub fn is_not_written(&mut self, why: &str) {
         self.problem.get_or_insert_with(|| {
             format!(

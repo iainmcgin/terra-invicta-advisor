@@ -72,7 +72,7 @@ internal sealed record MethodCode(string Type, string Name, IReadOnlyList<Instru
     public bool RunsStraight(int first, int last) =>
         !Enumerable.Range(first, last - first + 1).Any(i => targets.Contains(Instructions[i].Offset));
 
-    // The class in the source: lambdas and iterators are compiled into nested types.
+    // The class in the source, because the compiler puts lambdas and iterators into nested types.
     public string OutermostType => Type.Split('+')[0];
 
     public string FullName => $"{Type}.{Name}";

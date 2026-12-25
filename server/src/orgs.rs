@@ -5,10 +5,10 @@ use serde_json::{Value, json};
 use crate::contract::{Org, OrgPlace, Snapshot};
 use crate::mod_version;
 
-/// What an org adds to the control point capacity, which is 125 plus these three attributes of
-/// each councilor. Less if the councilor then has more than 25 of one.
+/// The attributes that add to the control point capacity. It is 125 plus these three of each
+/// councilor, so an org adds its own. It adds less if the councilor then has more than 25 of one.
 pub(crate) const FOR_CAPACITY: [&str; 3] = ["Persuasion", "Command", "Administration"];
-/// Where each attribute stops.
+/// The most of one attribute that a councilor can have.
 pub(crate) const MOST_OF_ONE: f64 = 25.0;
 
 pub(crate) fn capacity(org: &Org) -> f64 {
@@ -17,7 +17,7 @@ pub(crate) fn capacity(org: &Org) -> f64 {
     counted.map(|(_, x)| *x).sum()
 }
 
-/// The orgs by place, each with only the fields that say something.
+/// Returns the orgs by place, each with only the fields that have a use.
 pub fn by_place(s: &Snapshot) -> Value {
     let Some(orgs) = &s.orgs else {
         return json!(mod_version::section_not_known(s));
@@ -46,8 +46,8 @@ pub fn by_place(s: &Snapshot) -> Value {
     })
 }
 
-/// `record` without the fields that are null, 0 or empty, except `can_take`:
-/// that nobody can take an org is worth saying.
+/// Returns `record` without the fields that are null, 0 or empty. `can_take` stays: a reader must
+/// know if nobody can take an org.
 pub(crate) fn compact(mut record: Value) -> Value {
     if let Some(fields) = record.as_object_mut() {
         fields.retain(|name, value| match value {

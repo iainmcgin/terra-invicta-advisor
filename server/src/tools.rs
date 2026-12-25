@@ -43,8 +43,8 @@ use crate::templates::{TemplateType, Templates};
 use crate::trade_value;
 use crate::unidentified::Numbers;
 
-/// Claude Code cuts this after 4,096 characters, and older versions after 2,048
-/// (code.claude.com/docs/en/mcp), so what matters most comes first.
+/// What every client reads first. Claude Code cuts it after 4,096 characters, and older versions
+/// after 2,048 (code.claude.com/docs/en/mcp), so what matters most comes first.
 const INSTRUCTIONS: &str = concat!(
     "One Terra Invicta campaign, limited to what your faction can see. Only `notes` writes, in the \
     server's own folder. `unknown` lists fields with no value here: hidden from you, not ready yet, \
@@ -104,7 +104,7 @@ impl<'a> Arguments<'a> {
         self.texts.get(name).copied()
     }
 
-    /// An argument that `parse_arguments` requires.
+    /// Returns an argument that `parse_arguments` requires.
     fn required(&self, name: &str) -> &'a str {
         self.texts[name]
     }
@@ -116,7 +116,7 @@ struct Argument {
     required: bool,
     /// The only values accepted, if the argument is limited to a few.
     choices: &'static [&'static str],
-    /// Takes several of the choices. They arrive in `Arguments::include`.
+    /// Whether it takes several of the choices. They arrive in `Arguments::include`.
     list: bool,
 }
 
@@ -131,7 +131,7 @@ impl Argument {
         }
     }
 
-    /// Parts that a tool leaves out unless they are named.
+    /// Creates an argument for the parts that a tool leaves out unless they are named.
     const fn include(choices: &'static [&'static str], description: &'static str) -> Self {
         Self {
             choices,
@@ -174,8 +174,8 @@ enum Source {
 
 type FromAdvisor = fn(&Advisor, &Snapshot, &JsonObject) -> Result<Value, String>;
 
-/// The history is an error if there is none. Then why none is kept now, and the texts of the
-/// open goals.
+/// Answers from the history, or from the reason why there is none. The next arguments are why it is
+/// not kept, and the texts of the open goals.
 type FromHistory = fn(
     &Snapshot,
     &JsonObject,
@@ -532,7 +532,7 @@ fn mission_odds(advisor: &Advisor, s: &Snapshot, args: &Arguments) -> Result<Val
     })
 }
 
-/// An answer from the odds file, which also says how old that file is.
+/// Returns an answer from the odds file, which also says how old that file is.
 fn from_odds(
     advisor: &Advisor,
     answer: impl FnOnce(&Odds) -> Result<Value, String>,
@@ -562,8 +562,8 @@ fn from_odds(
     }
 }
 
-/// Like `StoreError`'s own messages, except for a missing file: the snapshot has
-/// loaded by now, so the folder is right and a campaign is or was loaded.
+/// Returns the message of a `StoreError` for the odds. A missing file has a message of its own: the
+/// snapshot has loaded by then, so the folder is right and a campaign is or was loaded.
 fn odds_error(error: StoreError) -> String {
     match error {
         StoreError::Missing { path } => format!(
@@ -575,8 +575,8 @@ fn odds_error(error: StoreError) -> String {
     }
 }
 
-/// What every answer built from a snapshot carries. A refusal says what may have
-/// caused it: failed reads, and data that is out of date.
+/// Adds what every answer built from a snapshot carries. A refusal says what may have caused it:
+/// failed reads, and data that is out of date.
 fn wrap(snapshot: &Loaded<Snapshot>, data: Result<Value, String>) -> Result<Value, String> {
     let Snapshot {
         game_date, errors, ..
@@ -668,7 +668,7 @@ impl Advisor {
         }
     }
 
-    /// The odds, with own numbers for unidentified targets.
+    /// Reads the odds, with the server's own numbers for unidentified targets.
     fn odds(&self) -> Result<Loaded<Odds>, StoreError> {
         let mut odds = self.store.odds()?;
         let mut numbers = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
@@ -710,7 +710,7 @@ impl Advisor {
                 wrap(&snapshot, answer)
             }
             Source::History(_, data) => {
-                // First, so that the campaign is known also right after a load.
+                // This comes first, so that the campaign is known also right after a load.
                 self.history.observe(&self.store);
                 let snapshot = snapshot()?;
                 let s = &snapshot.value;
@@ -813,10 +813,11 @@ impl Advisor {
     }
 }
 
-/// A panic in a tool would leave the call without a reply: `rmcp` 3.16 handles
-/// each request in a spawned task that nothing watches (`service.rs`), so the
-/// server lives on but the client waits for ever. The panic itself is printed to
-/// stderr, and kept out of the reply because it may quote hidden values.
+/// Turns a panic in a tool into an error.
+///
+/// Without this, the client would wait for ever: `rmcp` 3.16 handles each request in a spawned task
+/// that nobody watches (`service.rs`), so the server lives on and does not reply. The panic itself
+/// is printed to stderr, and kept out of the reply because it may quote hidden values.
 fn guard(answer: impl FnOnce() -> Result<Value, String>) -> Result<Value, String> {
     // Calls share only the history and `numbers`, which no answer leaves half changed.
     panic::catch_unwind(AssertUnwindSafe(answer)).unwrap_or_else(|_| {
@@ -853,8 +854,9 @@ fn tool(spec: &Spec) -> Tool {
     Tool::new(spec.name, spec.description, schema).with_annotations(annotations)
 }
 
-/// The whole list goes to the model with each request. Every tool refuses an unknown argument
-/// itself, so the schema need not forbid it.
+/// Removes from a schema what a model does not need, because the whole list goes to the model with
+/// each request. The schema does not have to forbid unknown arguments: every tool refuses them
+/// itself.
 fn drop_the_obvious(schema: &mut JsonObject) {
     fn inside(value: &mut Value) {
         match value {
@@ -871,7 +873,7 @@ fn drop_the_obvious(schema: &mut JsonObject) {
     schema.values_mut().for_each(inside);
 }
 
-/// The schema of a tool whose arguments are all strings, or lists of them.
+/// Returns the schema of a tool whose arguments are all strings, or lists of them.
 fn string_arguments(spec: &Spec) -> JsonObject {
     let properties: JsonObject = spec
         .arguments

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::contract::{AssignedMission, Odds, OrgPlace, Snapshot};
+use crate::contract::{AssignedMission, Nation, Odds, OrgPlace, Ref, Snapshot};
 use crate::control_points::is_mine;
 use crate::names::same_target;
 
@@ -16,18 +16,18 @@ pub(crate) struct Mission {
     pub mission: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
-    /// That of the target of a Contact mission, as it was then.
+    /// The faction of the target of a Contact mission, as it was then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub faction: Option<String>,
-    /// Not known if the screen was not seen with it.
+    /// What it cost, or `None` if the screen was not seen with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spend: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
-    /// From 0 to 1, at that spend.
+    /// The chance at that spend, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chance: Option<f64>,
-    /// The player could still change the spend after it was seen.
+    /// Whether the player could still change the spend after it was seen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub last_seen: bool,
 }
@@ -42,7 +42,7 @@ impl Mission {
     }
 }
 
-/// The missions that the screen lists, with the chance of each in the odds of that phase.
+/// Returns the missions that the screen lists, with the chance of each in the odds of that phase.
 pub(super) fn on_screen(
     assigned: &[AssignedMission],
     confirmed: bool,
@@ -79,9 +79,11 @@ pub(super) fn on_screen(
     assigned.iter().map(mission).collect()
 }
 
-/// The missions after a phase. One that is over already is in `before` only, which is what was
-/// seen while the phase was open; so is what each cost. `sure`: `before` is of this phase, and not
-/// of a future that was given up.
+/// Returns the missions after a phase.
+///
+/// `before` is what was seen while the phase was open. Only it has a mission that is over already,
+/// and what each cost. `sure` is set if `before` is of this phase, and not of a future that was
+/// given up.
 pub(super) fn missions(s: &Snapshot, before: &[Mission], sure: bool) -> Vec<Mission> {
     let mine = s.councilors.iter().filter(|c| c.is_mine);
     let mission = |c: &crate::contract::Councilor| {
@@ -114,7 +116,8 @@ pub(super) fn missions(s: &Snapshot, before: &[Mission], sure: bool) -> Vec<Miss
 
 pub(crate) const CONTACT: &str = "Contact";
 
-/// The faction of another's councilor, if the name fits just one and the player knows it.
+/// Returns the faction of another faction's councilor, if the name fits just one and the player
+/// knows it.
 pub(crate) fn faction_of(s: &Snapshot, councilor: &str) -> Option<String> {
     let mut named = s.councilors.iter().filter(|c| c.name == councilor);
     let one = named.next().filter(|c| !c.is_mine)?;
@@ -125,13 +128,13 @@ pub(crate) fn faction_of(s: &Snapshot, councilor: &str) -> Option<String> {
 /// What the player holds and has set. Compared with another moment, it shows what was done.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Standing {
-    /// By control point of the player's.
+    /// The priorities, by control point of the player.
     priorities: BTreeMap<String, BTreeMap<String, f64>>,
-    /// By councilor, and those in the pool.
+    /// The orgs, by councilor, and those in the pool.
     orgs: BTreeMap<String, Vec<String>>,
-    /// By slot that is open.
+    /// The projects, by open slot.
     projects: BTreeMap<String, String>,
-    /// By nation whose executive point is the player's: allies, wars, rivals, federation.
+    /// The allies, wars, rivals and federation, by nation whose executive point is the player's.
     policies: BTreeMap<String, BTreeMap<String, Vec<String>>>,
 }
 
@@ -139,14 +142,14 @@ const POOL: &str = "the pool";
 const NOTHING: &str = "nothing";
 
 impl Standing {
-    /// `None` if something could not be read: then it would look like a change.
+    /// Reads them from a snapshot. `None` if a part could not be read, because that would look like
+    /// a change.
     pub fn of(s: &Snapshot) -> Option<Self> {
         if !s.errors.is_empty() {
             return None;
         }
         let mut standing = Self::default();
         for nation in &s.nations {
-            let mine = |p: &&crate::contract::ControlPoint| is_mine(s, p);
             for (i, point) in nation.control_points.iter().enumerate() {
                 let Some(priorities) = point.priorities.as_ref().filter(|_| is_mine(s, point))
                 else {
@@ -160,28 +163,10 @@ impl Standing {
                 let set = set.map(|(name, weight)| (name.clone(), *weight));
                 standing.priorities.insert(name, set.collect());
             }
-            if nation
-                .control_points
-                .iter()
-                .filter(mine)
-                .any(|p| p.executive)
-            {
-                let names = |list: &[crate::contract::Ref]| -> Vec<String> {
-                    let mut names: Vec<_> = list.iter().map(|n| n.name.clone()).collect();
-                    names.sort();
-                    names
-                };
-                let federation = nation.federation.iter().map(|f| f.name.clone());
-                let policies = [
-                    ("allies", names(&nation.allies)),
-                    ("wars", names(&nation.wars)),
-                    ("rivals", names(&nation.rivals)),
-                    ("federation", federation.collect()),
-                ];
-                let policies = policies.map(|(name, list)| (name.to_string(), list));
-                standing
-                    .policies
-                    .insert(nation.name.clone(), policies.into_iter().collect());
+            let mut points = nation.control_points.iter();
+            if points.any(|point| is_mine(s, point) && point.executive) {
+                let policies = policies(nation);
+                standing.policies.insert(nation.name.clone(), policies);
             }
         }
         for councilor in s.councilors.iter().filter(|c| c.is_mine) {
@@ -208,8 +193,8 @@ impl Standing {
         Some(standing)
     }
 
-    /// What differs from `before`, where both have a value. A point, councilor or slot that came
-    /// or went is no change of what is set there.
+    /// Returns what differs from `before`, where both have a value. A point, councilor or slot that
+    /// came or went does not count as a change of what is set there.
     pub fn since(&self, before: &Self) -> Vec<String> {
         let mut lines = Vec::new();
         for (point, now, then) in both(&self.priorities, &before.priorities) {
@@ -240,6 +225,26 @@ impl Standing {
         }
         lines
     }
+}
+
+/// Returns what the executive of a nation decides.
+fn policies(nation: &Nation) -> BTreeMap<String, Vec<String>> {
+    let names = |list: &[Ref]| -> Vec<String> {
+        let mut names: Vec<_> = list.iter().map(|n| n.name.clone()).collect();
+        names.sort();
+        names
+    };
+    let federation = nation.federation.iter().map(|f| f.name.clone());
+    let policies = [
+        ("allies", names(&nation.allies)),
+        ("wars", names(&nation.wars)),
+        ("rivals", names(&nation.rivals)),
+        ("federation", federation.collect()),
+    ];
+    let policies = policies.into_iter();
+    policies
+        .map(|(name, list)| (name.to_string(), list))
+        .collect()
 }
 
 fn both<'a, T>(

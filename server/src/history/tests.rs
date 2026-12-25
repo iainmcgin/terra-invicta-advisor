@@ -645,8 +645,8 @@ fn a_folder_that_cannot_be_written_is_said_and_can_still_be_read() {
     assert_eq!(dates(&history, &world).len(), 4);
 }
 
-/// On Windows, where links need no rights if they are junctions, and other programs, such as a
-/// virus scanner, can keep a file from being touched for a moment.
+/// On Windows, any user can make a link that is a junction. Another program, such as a virus
+/// scanner, can keep a file from being touched for a moment.
 #[cfg(windows)]
 mod on_windows {
     use std::os::windows::fs::{OpenOptionsExt, symlink_file};

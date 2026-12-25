@@ -118,7 +118,7 @@ namespace TerraInvictaAdvisor
             return progress;
         }
 
-        // One that fails drops the whole nation: a shorter list would be wrong about who holds it.
+        // One that fails drops the whole nation, because a shorter list would be wrong about who controls it.
         private static List<ControlPoint> ControlPoints(TINationState nation, ShownPriority[] shown)
         {
             var points = new List<ControlPoint>();
@@ -192,7 +192,7 @@ namespace TerraInvictaAdvisor
             return prices;
         }
 
-        // InvestmentPointDirectPurchasePrice asks for no others.
+        // The only ones that InvestmentPointDirectPurchasePrice asks for.
         private static readonly FactionResource[] InvestmentResources =
         {
             FactionResource.Money, FactionResource.Influence, FactionResource.Operations,

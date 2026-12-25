@@ -1,8 +1,8 @@
 //! What the player traded with other factions, and what they paid and got.
 //!
-//! The game sends no message for a trade. The mod tells what was on the table, and has the rows
-//! of the faction's own ledger. A row says only a day and a reason, so whatever is said here of
-//! the mission or event that it was for goes by those two, and not further.
+//! The game does not report a trade. The mod tells what was on the table, and has the rows of the
+//! faction's own ledger. A row gives only a day and a reason. So what is said here of the mission
+//! or event behind a row goes by those two, and not further.
 
 use std::collections::BTreeMap;
 
@@ -23,7 +23,7 @@ pub(crate) struct Payment {
     pub date: NaiveDate,
     pub reason: String,
     pub resource: String,
-    /// Negative: paid.
+    /// The amount: negative if it was paid.
     pub amount: f64,
 }
 
@@ -43,7 +43,7 @@ pub(crate) struct Trade {
     pub with: String,
     pub gave: String,
     pub got: String,
-    /// `None`: it was on the table when the window closed, and nobody knows whether it was made.
+    /// Whether it was made. `None` if it was on the table when the window closed, and nobody knows.
     pub completed: Option<bool>,
 }
 
@@ -103,7 +103,7 @@ fn for_both(deal: &Deal) -> Vec<String> {
     [treaty, intel, relations].into_iter().flatten().collect()
 }
 
-/// "paid 16 Influence, 10 Money; got 3 Boost". Empty without rows.
+/// Writes rows such as "paid 16 Influence, 10 Money; got 3 Boost". Empty without rows.
 pub(crate) fn in_words<'a>(rows: impl Iterator<Item = &'a Payment>) -> String {
     let (mut paid, mut got) = (Vec::new(), Vec::new());
     for row in rows {
@@ -123,7 +123,7 @@ pub(crate) fn in_words<'a>(rows: impl Iterator<Item = &'a Payment>) -> String {
     parts.join("; ")
 }
 
-/// One text for each reason, with the sum of each resource.
+/// Returns one text for each reason, with the sum of each resource.
 pub(crate) fn sums<'a>(rows: impl Iterator<Item = &'a Payment>) -> Vec<String> {
     let mut sums: BTreeMap<(&str, bool, &str), f64> = BTreeMap::new();
     for row in rows {
@@ -150,7 +150,7 @@ pub(crate) fn spaced(reason: &str) -> String {
     reason.replace('_', " ")
 }
 
-/// All rows of a day with this reason.
+/// Returns all rows of a day with this reason.
 pub(crate) fn on<'a>(
     payments: &'a [Payment],
     date: NaiveDate,
@@ -165,9 +165,9 @@ pub(crate) fn on<'a>(
 pub(crate) enum Spent {
     /// Nothing is known, or nothing is left to say.
     Nothing,
-    /// Of the one mission whose price was open.
+    /// The cost of the one mission whose price was open: its index, and what was paid.
     By(usize, String),
-    /// More than one can have cost it.
+    /// A cost that more than one mission can have had.
     Together(String),
 }
 
@@ -178,7 +178,8 @@ pub(crate) struct Price<'a> {
     pub resource: Option<&'a str>,
 }
 
-/// `confirmed`: the missions were seen when the player could no longer change them.
+/// Returns what the missions of a phase cost. `confirmed` is set if they were seen when the player
+/// could no longer change them.
 pub(crate) fn spent(
     payments: &[Payment],
     date: NaiveDate,
@@ -214,8 +215,9 @@ pub(crate) fn spent(
     ))
 }
 
-/// What is known of the trade of a Contact mission with somebody of `faction` that ended on
-/// `date`. `others`: the factions of the other Contact missions of that day. `None`: not known.
+/// Returns what is known of the trade of a Contact mission with somebody of `faction` that ended on
+/// `date`. `None` if that is not known. `others` are the factions of the other Contact missions of
+/// that day.
 pub(crate) fn contact(
     trades: &[&Trade],
     payments: &[Payment],

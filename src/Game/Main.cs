@@ -74,13 +74,13 @@ namespace TerraInvictaAdvisor
         private static WorkerGate<TIFactionState> gate;
 
         private static SnapshotDoc snapshot; // The pass in progress.
-        private static ScreenDoc screen; // The same.
+        private static ScreenDoc screen; // The pass in progress.
         private static LogMemory logMemory; // Of the last session. Kept while the mod is off.
         private static TradeWatch trades; // Of the last session.
         private static string lastFailure;
 
         // New for each campaign load and each change of the player's faction. Null outside a campaign.
-        // The same after the mod was off, if the campaign is still loaded.
+        // Turning the mod off and on again keeps it, if the campaign is still loaded.
         public static string Session
         {
             get { return Campaign.Session; }
@@ -225,7 +225,7 @@ namespace TerraInvictaAdvisor
             snapshotRunner.BudgetMs = logRunner.BudgetMs - logRunner.LastTickMs;
             snapshotRunner.Tick(Identity, StartSnapshot, SnapshotDone, PassFailed);
             oddsPass.Tick(snapshotRunner.BudgetMs - snapshotRunner.LastTickMs);
-            times.Note("odds", oddsPass.LastTickMs); // Of the whole frame: usually one step, or some short ones.
+            times.Note("odds", oddsPass.LastTickMs); // The whole frame: usually one step, or a few short ones.
             times.Note("frame", Clock.Elapsed.TotalMilliseconds - began);
             LogTimes();
         }
@@ -353,7 +353,7 @@ namespace TerraInvictaAdvisor
             NoteFailure("Log pass", e);
         }
 
-        // For what is wrong without an exception. Once each.
+        // For what is wrong without an exception. FailureLog writes each note once.
         internal static void LogNote(string note)
         {
             failures.Add(note);

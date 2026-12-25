@@ -1,3 +1,4 @@
+use super::options::CERTAIN;
 use super::*;
 use crate::changes::changes;
 use crate::continuity::Plan;

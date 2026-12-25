@@ -5,7 +5,7 @@ use unicode_normalization::char::is_combining_mark;
 
 const MAX_SUGGESTIONS: usize = 5;
 
-/// More would hide the rest of the answer.
+/// The most matches that are named. More would hide the rest of the answer.
 const MAX_MATCHES: usize = 8;
 
 /// The lowest Jaro-Winkler similarity worth suggesting. It keeps a slip such as
@@ -16,16 +16,18 @@ const CLOSE_ENOUGH: f64 = 0.7;
 #[derive(Debug)]
 pub enum Match<'a, T> {
     One(&'a T),
-    /// Each entry is a name and its id, so the caller can ask again. With very many, the last
-    /// says how many more there are.
+    /// Several records. Each entry is a name and its ID, so the caller can ask again. If there are
+    /// very many, the last entry says how many more.
     Many(Vec<String>),
-    /// Up to five names close to the query.
+    /// No record. Has up to five names close to the query.
     None(Vec<String>),
 }
 
-/// Looks for `query` as an exact id, then an exact name, then part of a name from the start
-/// of a word, ignoring case and accents. The first of these that matches anything decides.
-/// In the middle of a word, "USA" found Lusaka and "EU" Zeus Instruments.
+/// Finds `query` as an exact ID, then an exact name, then part of a name from the start of a word,
+/// ignoring case and accents.
+///
+/// The first of these that matches anything decides. A match in the middle of a word does not
+/// count: there, "USA" found Lusaka and "EU" Zeus Instruments.
 pub fn find<'a, T>(
     items: &'a [T],
     query: &str,
@@ -62,7 +64,7 @@ pub fn find<'a, T>(
     matched(&found, id, name)
 }
 
-/// The answer for all that fit.
+/// Returns the match for all that fit.
 pub(crate) fn matched<'a, T>(
     found: &[&'a T],
     id: impl Fn(&T) -> i64,
@@ -84,7 +86,7 @@ pub(crate) fn matched<'a, T>(
     }
 }
 
-/// How the name of a nation begins that has a usual short form.
+/// Returns how the name of a nation begins that has a usual short form.
 pub(crate) fn long_name(folded: &str) -> Option<&'static str> {
     match folded {
         "usa" | "us" | "u.s." | "u.s.a." => Some("united states"),
@@ -93,7 +95,7 @@ pub(crate) fn long_name(folded: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether `query` is in `name` from the start of a word.
+/// Returns whether `query` is in `name` from the start of a word.
 pub(crate) fn is_part_of(name: &str, query: &str) -> bool {
     let query = fold(query.trim());
     !query.is_empty() && has_from_a_word(name, &query)
@@ -104,8 +106,8 @@ fn is_nation(name: &str, long: &str) -> bool {
     name == long || name.strip_prefix(long) == Some(" of america")
 }
 
-/// Whether `wanted`, which is folded, is in `name` from the start of a word. A capital after a
-/// small letter starts one too, as in "GainInfluence".
+/// Returns whether `wanted`, which is folded, is in `name` from the start of a word. A capital
+/// after a small letter starts one too, as in "GainInfluence".
 fn has_from_a_word(name: &str, wanted: &str) -> bool {
     let mut folded = String::new();
     let mut starts = Vec::new();
@@ -123,7 +125,7 @@ fn has_from_a_word(name: &str, wanted: &str) -> bool {
     starts.iter().any(|at| folded[*at..].starts_with(wanted))
 }
 
-/// Lower case without accents, so that "sao tome" finds "São Tomé".
+/// Returns the text in lower case without accents, so that "sao tome" finds "São Tomé".
 pub(crate) fn fold(text: &str) -> String {
     text.nfd()
         .filter(|c| !is_combining_mark(*c))
@@ -131,9 +133,9 @@ pub(crate) fn fold(text: &str) -> String {
         .collect()
 }
 
-/// Whether two names are of one target. The snapshot says "Berlin" where the odds and the open
-/// screen say "Berlin, Germany" (`TargetName` in OddsTargets.cs), and leaves out the orbit of a
-/// station in the same way.
+/// Returns whether two names are of one target. The snapshot says "Berlin" where the odds and the
+/// open screen say "Berlin, Germany" (`TargetName` in OddsTargets.cs), and leaves out the orbit of
+/// a station in the same way.
 pub(crate) fn same_target(a: &str, b: &str) -> bool {
     let (a, b) = (fold(a), fold(b));
     let with_place = |long: &str, short: &str| {
@@ -143,7 +145,7 @@ pub(crate) fn same_target(a: &str, b: &str) -> bool {
     a == b || with_place(&a, &b) || with_place(&b, &a)
 }
 
-/// The names most like `wanted`, which is already folded, nearest first.
+/// Returns the names most like `wanted`, which is already folded, nearest first.
 pub(crate) fn close_names<'a>(names: impl Iterator<Item = &'a str>, wanted: &str) -> Vec<String> {
     let mut scored: Vec<(f64, &str)> = names
         .map(|name| (strsim::jaro_winkler(wanted, &fold(name)), name))

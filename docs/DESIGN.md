@@ -11,7 +11,7 @@ look: it never acts in the game, and nothing outside can drive the game through 
 **Goals**
 
 - Report only what the player's faction can see, by the game's own rules of visibility, and say what is not known.
-- Accept no input in the game's process.
+- Never accept input in the game's process.
 - Help the player to choose among many possible moves, and keep advice steady from one chat to the next.
 
 **Not goals:** autopilot, testing of other mods, and protection against other programs of the same Windows user. Those could read
@@ -36,7 +36,7 @@ Terra Invicta                                     your computer
 |---|---|---|
 | `snapshot.dat` | what the player can see of the campaign | about every 5 seconds, over many frames |
 | `odds.dat` | the chances of the player's own missions | in the mission phase |
-| `screen.dat` | what the player has open | once a second, in one frame |
+| `screen.dat` | what the player has open | every second, in one frame |
 | `log.dat` | the lines of the game's log and news for the player | after a change |
 
 ## Why files, and no connection
@@ -45,7 +45,7 @@ Three ways were considered:
 
 1. **A socket in the game.** It can answer any question, but needs a listener, a token and a parser that must all be right.
 2. **Files, and a file with requests.** The game would accept input again.
-3. **Files only.** This was chosen. There is nothing to attack or to drive. The price: new kinds of data need a new DLL and a
+3. **Files only, the choice made here.** Nothing listens, so nothing can be attacked or driven. The price: new kinds of data need a new DLL and a
    restart of the game, and mission chances must be worked out ahead.
 
 **JSON with JSON Schema, not protobuf.** `Google.Protobuf` needs `System.Memory`, which the game does not ship, and
@@ -66,7 +66,7 @@ the Rust types are generated from them, and tests check the output of the C# typ
 
 - The faction is always the player's. That cannot be configured.
 - Where the game has a view of another faction or a councilor for its own screens, the mod reads that view. It also does for the
-  player's own councilors, since their true loyalty can be hidden from the player.
+  player's own councilors, because their true loyalty can be hidden from the player.
 - Everything else is exported only if a screen of the game shows it, and under the condition that the screen applies. If that is
   unclear, it is left out.
 - A hidden field is `null` and named in `unknown`. Councilors, habs and fleets that the player cannot see are left out, and the file

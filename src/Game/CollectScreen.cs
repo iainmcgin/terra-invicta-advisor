@@ -204,16 +204,21 @@ namespace TerraInvictaAdvisor
             doc.Tab = Same(tab, research.researchTab) ? "research"
                 : Same(tab, research.techTreeTab) ? "tech_tree" : null;
 
-            string chosen = doc.Tab == "tech_tree"
-                ? (research.selectedTechPanelObject.activeInHierarchy ? PrivateState.TechInTree(research) : null)
-                : research.selectProjectOverlay.enabled ? PrivateState.ProjectToChoose(research)
-                : research.selectTechOverlay.enabled ? PrivateState.TechToChoose(research) : null;
+            string chosen = ChosenIn(research, doc.Tab == "tech_tree");
             if (string.IsNullOrEmpty(chosen)) return;
 
             var tech = TemplateManager.Find<TIGenericTechTemplate>(chosen, true);
             var project = tech as TIProjectTemplate;
             if (tech == null || (project != null && project.ShouldHide(player))) return;
             Choose(new Shown { Kind = project == null ? "tech" : "project", Name = JsonText.Clean(tech.displayName), DataName = chosen }, doc);
+        }
+
+        // The data name of the tech or project that is selected in the tree, or in the list that is open.
+        private static string ChosenIn(ResearchScreenController research, bool showsTree)
+        {
+            if (showsTree) return research.selectedTechPanelObject.activeInHierarchy ? PrivateState.TechInTree(research) : null;
+            if (research.selectProjectOverlay.enabled) return PrivateState.ProjectToChoose(research);
+            return research.selectTechOverlay.enabled ? PrivateState.TechToChoose(research) : null;
         }
 
         private static void ReadDialogs(CanvasManager canvases, ScreenDoc doc)

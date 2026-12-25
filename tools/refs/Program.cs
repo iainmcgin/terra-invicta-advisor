@@ -3,7 +3,7 @@
 //   refs <built mod DLL> <source folder> <output folder> <reference>...
 //
 // The references are the real assemblies that build.sh compiles against. The compiler binds the mod's sources to
-// them, and only what the mod names is written: declarations, never a method body. Nothing is read from a body.
+// them, and only what the mod names is written: declarations, never a method body. The bodies are never read.
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
@@ -232,76 +232,88 @@ internal sealed class Stubs(string[] official, HashSet<string> accessors)
 
     private void WriteType(StringBuilder text, INamedTypeSymbol type, string indent)
     {
-        var name = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat.WithMemberOptions(SymbolDisplayMemberOptions.None)
-            .WithKindOptions(SymbolDisplayKindOptions.None));
-        name = name[(name.LastIndexOf('.', name.Contains('<') ? name.IndexOf('<') : name.Length - 1) + 1)..];
         if (type.TypeKind == TypeKind.Delegate)
         {
             var invoke = type.DelegateInvokeMethod!;
-            text.Append($"{indent}public delegate {Return(invoke)} {name}({Parameters(invoke.Parameters)});\n");
+            text.Append($"{indent}public delegate {Return(invoke)} {NameOf(type)}({Parameters(invoke.Parameters)});\n");
             return;
         }
 
-        var nested = Sorted(types.Keys.Where(t => SymbolEqualityComparer.Default.Equals(t.ContainingType, type))).ToArray();
-        var kind = type.TypeKind switch
-        {
-            TypeKind.Enum => "enum",
-            TypeKind.Interface => "interface",
-            TypeKind.Struct => "struct",
-            _ => (type.IsStatic ? "static " : type.IsSealed ? "sealed " : type.IsAbstract ? "abstract " : "") + "class",
-        };
-        var bases = new List<string>();
-        if (type.TypeKind == TypeKind.Enum)
-        {
-            if (type.EnumUnderlyingType!.SpecialType != SpecialType.System_Int32) bases.Add(type.EnumUnderlyingType.ToDisplayString(Names));
-        }
-        // A base from an assembly that build.sh does not refer to is unknown to the compiler, here as there.
-        else if (type is { TypeKind: TypeKind.Class, BaseType: { SpecialType: SpecialType.None, TypeKind: not TypeKind.Error } parent })
-        {
-            bases.Add(parent.ToDisplayString(Names));
-        }
-        var implemented = interfaces.TryGetValue(type, out var set)
-            ? set.OrderBy(i => i.ToDisplayString(Names), StringComparer.Ordinal).ToArray() : [];
-        bases.AddRange(implemented.Select(i => i.ToDisplayString(Names)));
-        text.Append($"{indent}public {kind} {name}{(bases.Count == 0 ? "" : " : " + string.Join(", ", bases))}\n{indent}{{\n");
+        INamedTypeSymbol[] implemented = interfaces.TryGetValue(type, out var set)
+            ? [.. set.OrderBy(i => i.ToDisplayString(Names), StringComparer.Ordinal)] : [];
+        string[] bases = [.. BaseOf(type), .. implemented.Select(i => i.ToDisplayString(Names))];
+        text.Append($"{indent}public {KindOf(type)} {NameOf(type)}{(bases.Length == 0 ? "" : " : " + string.Join(", ", bases))}\n{indent}{{\n");
 
         var inner = indent + "    ";
         var members = types[type];
-        if (type.TypeKind == TypeKind.Enum)
-        {
-            foreach (var value in members.Cast<IFieldSymbol>().OrderBy(f => f.ConstantValue)) text.Append($"{inner}{value.Name} = {value.ConstantValue},\n");
-        }
-        else
-        {
-            foreach (var member in members.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.ToDisplayString(Names), StringComparer.Ordinal))
-            {
-                text.Append(inner + Member(member, type.TypeKind == TypeKind.Interface) + "\n");
-            }
-            // A constructor with parameters takes away the one that the classes below it call.
-            var constructors = members.OfType<IMethodSymbol>().Where(m => m.MethodKind == MethodKind.Constructor).ToArray();
-            if (constructors.Length > 0 && constructors.All(c => !c.Parameters.IsEmpty)
-                && types.Keys.Any(t => SymbolEqualityComparer.Default.Equals(t.BaseType?.OriginalDefinition, type)))
-            {
-                text.Append($"{inner}internal {type.Name}() {{ throw null; }}\n");
-            }
-            if (type.TypeKind != TypeKind.Interface)
-            {
-                foreach (var wanted in implemented.SelectMany(i => i.AllInterfaces.Prepend(i)).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
-                {
-                    foreach (var member in wanted.GetMembers().Where(m => m is IPropertySymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary }))
-                    {
-                        if (IsStub(wanted) && !types[wanted.OriginalDefinition].Contains(member.OriginalDefinition)) continue;
-                        text.Append(inner + Explicit(wanted, member) + "\n");
-                    }
-                }
-            }
-        }
+        var lines = type.TypeKind == TypeKind.Enum
+            ? members.Cast<IFieldSymbol>().OrderBy(f => f.ConstantValue).Select(value => $"{value.Name} = {value.ConstantValue},")
+            : MembersOf(type, members, implemented);
+        foreach (var line in lines) text.Append(inner + line + "\n");
+
+        var nested = Sorted(types.Keys.Where(t => SymbolEqualityComparer.Default.Equals(t.ContainingType, type))).ToArray();
         for (var i = 0; i < nested.Length; i++)
         {
             if (i > 0 || members.Count > 0) text.Append('\n');
             WriteType(text, nested[i], inner);
         }
         text.Append($"{indent}}}\n");
+    }
+
+    // With the type parameters, without the types around it.
+    private static string NameOf(INamedTypeSymbol type)
+    {
+        var name = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat.WithMemberOptions(SymbolDisplayMemberOptions.None)
+            .WithKindOptions(SymbolDisplayKindOptions.None));
+        return name[(name.LastIndexOf('.', name.Contains('<') ? name.IndexOf('<') : name.Length - 1) + 1)..];
+    }
+
+    private static string KindOf(INamedTypeSymbol type) => type.TypeKind switch
+    {
+        TypeKind.Enum => "enum",
+        TypeKind.Interface => "interface",
+        TypeKind.Struct => "struct",
+        _ => (type.IsStatic ? "static " : type.IsSealed ? "sealed " : type.IsAbstract ? "abstract " : "") + "class",
+    };
+
+    // The base class, or the number type of an enum, if it has to be written.
+    private static IEnumerable<string> BaseOf(INamedTypeSymbol type)
+    {
+        if (type.TypeKind == TypeKind.Enum)
+        {
+            if (type.EnumUnderlyingType!.SpecialType != SpecialType.System_Int32) yield return type.EnumUnderlyingType.ToDisplayString(Names);
+        }
+        // A base from an assembly that build.sh does not refer to is unknown to the compiler, here as there.
+        else if (type is { TypeKind: TypeKind.Class, BaseType: { SpecialType: SpecialType.None, TypeKind: not TypeKind.Error } parent })
+        {
+            yield return parent.ToDisplayString(Names);
+        }
+    }
+
+    private IEnumerable<string> MembersOf(INamedTypeSymbol type, HashSet<ISymbol> members, INamedTypeSymbol[] implemented)
+    {
+        foreach (var member in members.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.ToDisplayString(Names), StringComparer.Ordinal))
+        {
+            yield return Member(member, type.TypeKind == TypeKind.Interface);
+        }
+        if (NeedsPlainConstructor(type, members)) yield return $"internal {type.Name}() {{ throw null; }}";
+        if (type.TypeKind == TypeKind.Interface) yield break;
+        foreach (var wanted in implemented.SelectMany(i => i.AllInterfaces.Prepend(i)).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
+        {
+            foreach (var member in wanted.GetMembers().Where(m => m is IPropertySymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary }))
+            {
+                if (IsStub(wanted) && !types[wanted.OriginalDefinition].Contains(member.OriginalDefinition)) continue;
+                yield return Explicit(wanted, member);
+            }
+        }
+    }
+
+    // A constructor with parameters takes away the one that the derived classes call.
+    private bool NeedsPlainConstructor(INamedTypeSymbol type, HashSet<ISymbol> members)
+    {
+        var constructors = members.OfType<IMethodSymbol>().Where(m => m.MethodKind == MethodKind.Constructor).ToArray();
+        return constructors.Length > 0 && constructors.All(c => !c.Parameters.IsEmpty)
+            && types.Keys.Any(t => SymbolEqualityComparer.Default.Equals(t.BaseType?.OriginalDefinition, type));
     }
 
     private static string Explicit(INamedTypeSymbol wanted, ISymbol member) => member is IPropertySymbol p

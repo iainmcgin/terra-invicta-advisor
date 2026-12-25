@@ -1,6 +1,6 @@
 //! Councilors that the player sees but cannot identify. The snapshot and the odds number them
-//! apart, new in each write: `src/Core/TemporaryRefs.cs`. So only the place can say that two
-//! numbers mean one person, and only if nobody else like that is there in either file.
+//! apart, anew in each write: `src/Core/TemporaryRefs.cs`. So only the place can say that two
+//! numbers mean one person, and only if there is nobody else like that in either file.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, RandomState};
@@ -8,7 +8,7 @@ use std::hash::{BuildHasher, RandomState};
 use crate::contract::{Odds, Snapshot};
 use crate::names::same_target;
 
-/// One of them in the other file.
+/// What the other file has for such a councilor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Other {
     Same(i64),
@@ -18,10 +18,12 @@ pub(crate) enum Other {
     None,
 }
 
-/// Own numbers for the unidentified targets of the odds. The mod gives the same ones to other
-/// people in the next sweep: in one mission phase -1010 was in Tallinn and then in Oslo, and
-/// `check_plan` gave the chance for the wrong person. These are never used twice, so one from
-/// older odds, or from before a restart, is not found instead.
+/// The server's own numbers for the unidentified targets of the odds.
+///
+/// The mod gives the same numbers to other people in the next sweep. In one mission phase -1010 was
+/// in Tallinn and then in Oslo, and `check_plan` gave the chance for the wrong person. The numbers
+/// here are never used twice. So a number from older odds, or from before a restart, is an error
+/// and not somebody else.
 pub(crate) struct Numbers {
     next: i64,
     /// A hash of the odds as the mod wrote them, and its numbers with those given for them.
@@ -66,7 +68,7 @@ impl Numbers {
     }
 }
 
-/// Why a negative number cannot be a target, with those that can. `None`: it is one.
+/// Returns why a negative number cannot be a target, with those that can. `None` if it is one.
 pub(crate) fn refusal(s: &Snapshot, o: &Odds, number: i64) -> Option<String> {
     let targets: Vec<_> = o.entries.iter().map(|e| &e.target).collect();
     if number >= 0 || targets.iter().any(|t| t.id == number) {
@@ -109,7 +111,8 @@ fn in_snapshot(s: &Snapshot) -> impl Iterator<Item = (i64, &str)> {
     hidden.filter_map(|c| Some((c.id, c.location.as_deref()?)))
 }
 
-/// `UnidentifiedCouncilors.NameAt` writes "Unknown (Athens, Greece)".
+/// Returns the numbers and places in the odds, where `UnidentifiedCouncilors.NameAt` writes
+/// "Unknown (Athens, Greece)".
 fn in_odds(o: &Odds) -> Vec<(i64, &str)> {
     let targets = o.entries.iter().map(|e| &e.target).filter(|t| t.id < 0);
     let mut found: Vec<(i64, &str)> = targets
@@ -123,7 +126,7 @@ fn in_odds(o: &Odds) -> Vec<(i64, &str)> {
     found
 }
 
-/// Whether as many have no place in the one file as in the other, such as those in a fleet
+/// Returns whether as many have no place in the one file as in the other, such as those in a fleet
 /// without a name.
 fn as_many_without_a_place(s: &Snapshot, o: &Odds) -> bool {
     let hidden = s.councilors.iter().filter(|c| c.id < 0 && !c.is_mine);
@@ -143,7 +146,7 @@ fn other(s: &Snapshot, o: &Odds, place: &str, wanted: fn(&[i64], &[i64]) -> Opti
     let target = at(&mut in_odds(o).into_iter());
     // Someone whose place only one file has could be any of those with a place in the other.
     let is_same_number = as_many_without_a_place(s, o);
-    // Out of the phase nobody writes new odds, but the snapshot goes on.
+    // Outside the phase nobody writes new odds, but the snapshot goes on.
     if !s.mission_phase_active
         || o.session != s.session
         || o.game_date != s.game_date
@@ -158,13 +161,14 @@ fn other(s: &Snapshot, o: &Odds, place: &str, wanted: fn(&[i64], &[i64]) -> Opti
     }
 }
 
-/// The number that `get_councilors` has for a target of the odds. `None` if it is identified.
+/// Returns the number that `get_councilors` has for a target of the odds. `None` if it is
+/// identified.
 pub(crate) fn of_target(s: &Snapshot, o: &Odds, id: i64) -> Option<Other> {
     let found = in_odds(o).into_iter().find(|(other, _)| *other == id)?;
     Some(other(s, o, found.1, |known, _| known.first().copied()))
 }
 
-/// The number that the odds have for a councilor of the snapshot at `place`.
+/// Returns the number that the odds have for a councilor of the snapshot at `place`.
 pub(crate) fn of_councilor(s: &Snapshot, o: &Odds, place: &str) -> Other {
     other(s, o, place, |_, target| target.first().copied())
 }

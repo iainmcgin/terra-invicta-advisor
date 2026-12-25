@@ -2,7 +2,7 @@
 //!
 //! Everything is inside one state folder. No name comes from a file's contents: a
 //! campaign's folder has a number, and the files in it have fixed names. No link in it is
-//! followed. The state folder itself may be reached through a link, since the player chose it.
+//! followed. The state folder itself can be reached through a link, because the player chose it.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -23,10 +23,11 @@ pub(super) const ORGS: &str = "orgs.jsonl";
 pub(super) const ANSWERS: &str = "answers.jsonl";
 const CAMPAIGN: &str = "campaign-";
 
-/// Another server holds the lock for some milliseconds at a time.
+/// How long to wait for the lock. Another server holds it for some milliseconds at a time.
 const LOCK_PATIENCE: Duration = Duration::from_secs(2);
 
-/// How long another program may hold a file on Windows, and the errors that say so.
+/// How long to wait for a file that another program holds on Windows. The errors after it say that
+/// one does.
 const FILE_PATIENCE: Duration = Duration::from_millis(500);
 const ACCESS_DENIED: i32 = 5;
 const SHARING_VIOLATION: i32 = 32;
@@ -37,7 +38,8 @@ pub(super) struct Folder {
     root: PathBuf,
 }
 
-/// Held until it is dropped. The kernel frees it if the server is killed.
+/// The lock on the state folder, held until it is dropped. The kernel frees it if the server is
+/// killed.
 pub(super) struct Lock(#[expect(dead_code, reason = "dropping it unlocks")] File);
 
 /// The folder of one campaign, by its number.
@@ -45,10 +47,11 @@ pub(super) struct Lock(#[expect(dead_code, reason = "dropping it unlocks")] File
 pub(super) struct Campaign(u32);
 
 impl Folder {
-    /// Makes the folder if it is not there, unless it would be inside one of `keep_out`.
+    /// Opens the folder, and makes it if it is not there. Refuses one inside `keep_out`.
     pub fn open(root: &Path, keep_out: &[PathBuf]) -> Result<Self, String> {
         let failed = |error: io::Error| format!("{} cannot be used: {error}", root.display());
-        // Before anything is made. A folder that is not there yet is judged by its parent.
+        // This check comes before the folder is made. A folder that is not there yet is judged by
+        // its parent.
         let real = resolve(root).map_err(failed)?;
         for folder in keep_out {
             if is_inside(&real, folder) {
@@ -88,7 +91,7 @@ impl Folder {
         }
     }
 
-    /// Oldest first.
+    /// Returns the folders of all campaigns, oldest first.
     pub fn campaigns(&self) -> io::Result<Vec<Campaign>> {
         let mut found = Vec::new();
         for entry in fs::read_dir(&self.root)? {
@@ -107,7 +110,7 @@ impl Folder {
         Ok(found)
     }
 
-    /// A folder for a new campaign. Only with the lock.
+    /// Makes a folder for a new campaign. Call it only with the lock.
     pub fn add_campaign(&self) -> io::Result<Campaign> {
         let last = self.campaigns()?.last().map_or(0, |campaign| campaign.0);
         let next = Campaign(last.checked_add(1).ok_or(io::ErrorKind::StorageFull)?);
@@ -117,12 +120,12 @@ impl Folder {
         Ok(next)
     }
 
-    /// Where the reader can find it.
+    /// Returns the path of a campaign's folder, for a text to the reader.
     pub fn path(&self, campaign: Campaign) -> PathBuf {
         self.root.join(format!("{CAMPAIGN}{}", campaign.0))
     }
 
-    /// The path of `name` in a campaign's folder, which must be a real folder.
+    /// Returns the path of `name` in a campaign's folder, which must be a real folder.
     fn file(&self, campaign: Campaign, name: &str) -> io::Result<PathBuf> {
         let folder = self.path(campaign);
         if !fs::symlink_metadata(&folder)?.is_dir() {
@@ -134,8 +137,8 @@ impl Folder {
         Ok(folder.join(name))
     }
 
-    /// The bytes of `name` from `start` on, and how long the file is. Empty if there is none.
-    /// A file that is longer than `most` was not written by a server, and is not read.
+    /// Returns the bytes of `name` from `start` on, and how long the file is. Empty if there is no
+    /// file. A file that is longer than `most` was not written by a server, and is an error.
     pub fn read_from(
         &self,
         campaign: Campaign,
@@ -163,7 +166,7 @@ impl Folder {
         Ok((bytes, length))
     }
 
-    /// Adds whole lines to `name`, or nothing. Only with the lock.
+    /// Adds all `lines` to `name`, or none of them. Call it only with the lock.
     pub fn append(&self, campaign: Campaign, name: &str, lines: &[u8]) -> io::Result<()> {
         let path = self.file(campaign, name)?;
         let mut file = open(&path, OpenOptions::new().append(true).create(true))?;
@@ -176,7 +179,8 @@ impl Folder {
         written
     }
 
-    /// Replaces `name` in one step, so that nobody reads half of it. Only with the lock.
+    /// Replaces `name` in one step, so that a reader never gets half of it. Call it only with the
+    /// lock.
     pub fn replace(&self, campaign: Campaign, name: &str, contents: &[u8]) -> io::Result<()> {
         let new = self.file(campaign, &format!("{name}.new"))?;
         match fs::remove_file(&new) {
@@ -188,7 +192,7 @@ impl Folder {
         drop(file);
         let written = written.and_then(|()| {
             let old = self.file(campaign, name)?;
-            // Windows says "access denied" if somebody has the old file open.
+            // Windows says "access denied" while another program has the old file open.
             patiently(&[ACCESS_DENIED, SHARING_VIOLATION], || {
                 fs::rename(&new, &old)
             })
@@ -205,10 +209,11 @@ pub(super) fn cut(path: &Path, length: u64) -> io::Result<()> {
     open(path, OpenOptions::new().write(true))?.set_len(length)
 }
 
-/// Whether `path`, which may not exist yet, is `folder` or somewhere in it. The folders are
-/// compared and not only their names: a Windows drive takes `DATA` and `data` for the same.
-/// On Windows it does not notice a folder given by another way to the same drive, such as
-/// `\\localhost\C$` or a mapped drive: the standard library does not tell which folder it is.
+/// Returns whether `path`, which may not exist yet, is `folder` or somewhere in it.
+///
+/// The folders are compared, and not only their names: a Windows drive takes `DATA` and `data` for
+/// the same. On Windows it does not notice a folder given by another way to the same drive, such as
+/// `\\localhost\C$` or a mapped drive: the standard library does not tell which folder that is.
 pub(super) fn is_inside(path: &Path, folder: &Path) -> bool {
     let same = |parent: &Path| {
         #[cfg(unix)]
@@ -232,18 +237,19 @@ pub(super) fn is_inside(path: &Path, folder: &Path) -> bool {
     path.ancestors().any(same) || resolve(folder).is_ok_and(named_so)
 }
 
-/// `path` as people write it. On Windows `canonicalize` gives `\\?\C:\...`, which is told to the player.
+/// Returns `path` as people write it, for a text to the player. On Windows `canonicalize` gives
+/// `\\?\C:\...`.
 fn without_prefix(path: PathBuf) -> PathBuf {
     let plain = path.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
     match plain.map(PathBuf::from) {
-        // Not so for a network path, or for a name that is only possible with the prefix.
+        // The prefix stays on a network path, and on a name that is only possible with it.
         Some(plain) if fs::canonicalize(&plain).is_ok_and(|real| real == path) => plain,
         _ => path,
     }
 }
 
-/// On Windows, what `act` gives once no other program is in the way with one of `errors`. A virus
-/// scanner or a search index can hold a new file for some milliseconds.
+/// Repeats `act` on Windows while it fails with one of `errors`, because another program is in the
+/// way. A virus scanner or a search index can hold a new file for some milliseconds.
 fn patiently<T>(errors: &[i32], mut act: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let deadline = Instant::now() + FILE_PATIENCE;
     loop {
@@ -260,12 +266,12 @@ fn patiently<T>(errors: &[i32], mut act: impl FnMut() -> io::Result<T>) -> io::R
     }
 }
 
-/// `path` without links, where the last parts may not exist yet.
+/// Returns `path` without links. The last parts may not exist yet.
 fn resolve(path: &Path) -> io::Result<PathBuf> {
     let path = std::path::absolute(path)?;
     match fs::canonicalize(&path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            // A link to nowhere is there, but would be created behind it.
+            // A link to a missing place exists, but a folder would be made behind it.
             if fs::symlink_metadata(&path).is_ok() {
                 return Err(io::Error::other(
                     "it is a link to a folder that does not exist",
@@ -281,7 +287,7 @@ fn resolve(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
-/// Opens an ordinary file that has no other name, and no link. On Windows another name is not
+/// Opens an ordinary file that has only one name. Refuses a link. On Windows a second name is not
 /// noticed: the standard library does not tell the number of names there.
 fn open(path: &Path, options: &mut OpenOptions) -> io::Result<File> {
     #[cfg(unix)]
@@ -310,7 +316,7 @@ fn open(path: &Path, options: &mut OpenOptions) -> io::Result<File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        // 0 if another server has replaced it since.
+        // The number is 0 if another server has replaced the file since.
         if found.nlink() > 1 {
             return Err(io::Error::other(format!(
                 "{} is a hard link",

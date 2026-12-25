@@ -187,8 +187,8 @@ fn notes_that_cannot_be_reached_are_said() {
     assert_eq!(answer.get("strategy"), None);
 }
 
-/// Read by an advisor of a new chat: the end of the strategy says what must wait, and one line
-/// of the news that a condition for changing it is met.
+/// An advisor in a new chat reads this. The end of the strategy says what must wait, and one line
+/// of the news says that a condition for changing it is met.
 #[test]
 fn a_full_council_and_many_notes_cut_neither_the_strategy_nor_the_news_on_it() {
     let (mut world, history) = crate::endings::tests::after_a_phase(8.0);

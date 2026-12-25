@@ -8,7 +8,7 @@ namespace TerraInvictaAdvisor.Core
     // The game sends no message for a trade, so the mod makes the log's line itself.
     public static class Deals
     {
-        // Null: cancelled, or nothing was on the table.
+        // Null: the trade was cancelled, or nothing was on the table.
         public static MadeTrade Judge(TradeEnd end)
         {
             Deal last = end.Table ?? end.Seen;
@@ -36,8 +36,8 @@ namespace TerraInvictaAdvisor.Core
             return end.Price.HasValue && end.GainsAfter.Count(g => g == end.Price) > end.GainsBefore.Count(g => g == end.Price);
         }
 
-        // The table alone will not do: the window still listens while the trade is carried out. It lowers an amount to what
-        // the player has left, and takes off the orgs that are no longer their owner's.
+        // The table alone can be wrong, because the window still reacts while the trade is carried out. It lowers an amount
+        // to what the player has left, and takes off the orgs that are no longer their owner's.
         private static Deal WhatChangedHands(TradeEnd end, Deal last)
         {
             return new Deal
@@ -100,8 +100,8 @@ namespace TerraInvictaAdvisor.Core
     // What the game says after the trade window has closed.
     public sealed class TradeEnd
     {
-        public Deal Seen; // At the last look before.
-        public Deal Table; // What is still on it. Null: another window has taken its place.
+        public Deal Seen; // At the last look before the window closed.
+        public Deal Table; // What is still on the table. Null: another window has taken its place.
 
         // New rows of the ledger since the window opened, as positive amounts.
         public Dictionary<string, double> Paid = new Dictionary<string, double>();
@@ -113,7 +113,7 @@ namespace TerraInvictaAdvisor.Core
         public List<double> GainsBefore = new List<double>();
         public List<double> GainsAfter = new List<double>();
 
-        // Of the orgs, habs and projects that were on the table: those that the other side has now.
+        // The orgs, habs and projects that were on the table and that the other side has now.
         public List<DealItem> Given = new List<DealItem>();
         public List<DealItem> Received = new List<DealItem>();
         public bool Unreadable; // Only `Seen` is known.

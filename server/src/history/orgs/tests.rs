@@ -175,7 +175,7 @@ fn a_later_window_without_it_says_that_it_is_missed() {
     );
 }
 
-/// It may be in the pool of the same faction.
+/// It might be in the pool of the same faction.
 #[test]
 fn a_councilor_who_is_seen_without_it_has_lost_it() {
     let mut world = World::new();

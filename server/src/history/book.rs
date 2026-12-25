@@ -1,7 +1,7 @@
 //! What happened in a campaign, as the game told it, and what the player was seen to do.
 //!
-//! A file of JSON lines beside the history, which only grows. An older server does not know
-//! it, and nothing in it changes what an older server reads.
+//! A file of JSON lines beside the history, which only grows. An older server does not know it, and
+//! what an older server reads does not depend on it.
 //!
 //! - `log`: the format.
 //! - `entry`: one line of the game's logs. `more`: what became known of it later.
@@ -27,24 +27,25 @@ use crate::contract::{Log, Snapshot};
 use crate::events;
 use crate::ledger::{Payment, Trade};
 
-/// Raise it when an older server would misread the file.
+/// The format of the file. Raise it when an older server would misread the file.
 const FORMAT: i64 = 1;
 
-/// Characters. The longest that the game writes are a few hundred.
+/// The most characters of a report. The longest that the game writes are a few hundred.
 const LONGEST_REPORT: usize = 2000;
 
-/// The mod's name for a line of which it knows no kind, also given to lines of older records.
+/// The mod's name for a line of an unknown kind, also given to lines of older records.
 pub(crate) const OTHER: &str = "other";
 pub(crate) const MISSION: &str = "mission";
 
-/// Longer times without a record can hide something, unless the mod kept the log itself.
+/// The days without a record after which something can be missing, unless the mod kept the log
+/// itself.
 const GAP_DAYS: i64 = 14;
 
 /// One line of the game's logs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Told {
-    /// Its place in the file. Later on the same day has a higher one. 0: from a record of the
-    /// history.
+    /// Its place in the file. A line of the same day with a higher one is later. 0 for a line from
+    /// a record of the history.
     pub id: u64,
     pub session: String,
     pub date: NaiveDate,
@@ -68,7 +69,7 @@ pub(crate) struct Phase {
     pub date: NaiveDate,
     /// The day on which it was seen to be over.
     pub seen: NaiveDate,
-    /// The screen was seen when the player could no longer change them.
+    /// Whether the screen was seen when the player could no longer change them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub confirmed: bool,
     pub missions: Vec<Mission>,
@@ -122,8 +123,9 @@ pub(super) struct Present {
 }
 
 impl Present {
-    /// `log` counts only if it is of the same session. The two files are not written at the same
-    /// moment, so what it has from later than the snapshot waits.
+    /// Reads the game's log from the snapshot and `log`, which counts only if it is of the same
+    /// session. The two files are written at different moments, so what `log` has from later than
+    /// the snapshot waits.
     pub fn of(s: &Snapshot, log: Option<&Log>) -> Self {
         let log = log.filter(|log| log.session.as_str() == s.session);
         let new = |date: NaiveDate, text: &str, kind: &str, report: Option<&String>| Told {
@@ -157,25 +159,8 @@ impl Present {
             new(entry.date, &entry.text, &kind, entry.report.as_ref())
         });
 
-        let mut entries: Vec<Told> = Vec::new();
-        let mut places: HashMap<(NaiveDate, String), Vec<usize>> = HashMap::new();
-        for list in [kept.collect::<Vec<_>>(), missions.collect(), news.collect()] {
-            // The same message can be in several lists, and twice in one if it happened twice.
-            let mut count: HashMap<(NaiveDate, String), usize> = HashMap::new();
-            for told in list.into_iter().filter(|told| told.date <= s.game_date) {
-                let key = (told.date, told.text.clone());
-                let nth = count.entry(key.clone()).or_default();
-                let places = places.entry(key).or_default();
-                match places.get(*nth) {
-                    Some(place) => entries[*place].learn(told),
-                    None => {
-                        places.push(entries.len());
-                        entries.push(told);
-                    }
-                }
-                *nth += 1;
-            }
-        }
+        let lists = [kept.collect(), missions.collect(), news.collect()];
+        let mut entries = merged(lists, s.game_date);
         entries.sort_by_key(|told| told.date);
         let payments = log
             .iter()
@@ -196,6 +181,30 @@ impl Present {
     }
 }
 
+/// Merges the entries of all lists until `today`. The same message can be in several lists, and
+/// twice in one if it happened twice.
+fn merged(lists: [Vec<Told>; 3], today: NaiveDate) -> Vec<Told> {
+    let mut entries: Vec<Told> = Vec::new();
+    let mut places: HashMap<(NaiveDate, String), Vec<usize>> = HashMap::new();
+    for list in lists {
+        let mut count: HashMap<(NaiveDate, String), usize> = HashMap::new();
+        for told in list.into_iter().filter(|told| told.date <= today) {
+            let key = (told.date, told.text.clone());
+            let nth = count.entry(key.clone()).or_default();
+            let places = places.entry(key).or_default();
+            match places.get(*nth) {
+                Some(place) => entries[*place].learn(told),
+                None => {
+                    places.push(entries.len());
+                    entries.push(told);
+                }
+            }
+            *nth += 1;
+        }
+    }
+    entries
+}
+
 impl Present {
     pub fn phase_days(&self) -> impl Iterator<Item = NaiveDate> {
         let opens = self.entries.iter();
@@ -214,7 +223,7 @@ fn shortened(report: &str) -> Option<String> {
 }
 
 impl Told {
-    /// Takes what is not known here from another look at the same line.
+    /// Fills in what is not known here from another look at the same line.
     fn learn(&mut self, other: Told) {
         if self.kind == OTHER {
             self.kind = other.kind;
@@ -223,7 +232,24 @@ impl Told {
         self.outcome = self.outcome.take().or(other.outcome);
     }
 
-    /// The text without the date with which the game begins it.
+    /// Returns the line to add if this has what the same line in the book, `known`, lacks.
+    fn more_than(&self, known: &Told) -> Option<Line> {
+        let new =
+            |new: &Option<String>, known: &Option<String>| new.clone().filter(|_| known.is_none());
+        let kind = known.kind == OTHER && self.kind != OTHER;
+        let kind = kind.then(|| self.kind.clone());
+        let report = new(&self.report, &known.report);
+        let outcome = new(&self.outcome, &known.outcome);
+        let is_more = kind.is_some() || report.is_some() || outcome.is_some();
+        is_more.then_some(Line::More {
+            id: known.id,
+            kind,
+            report,
+            outcome,
+        })
+    }
+
+    /// Returns the text without the date with which the game begins it.
     pub fn line(&self) -> &str {
         without_date(&self.text)
     }
@@ -287,7 +313,7 @@ impl Book {
     pub fn refresh(&mut self, folder: &Folder) -> io::Result<()> {
         let (mut bytes, length) = folder.read_from(self.campaign, LOG, self.end, MOST_BYTES)?;
         if length < self.end {
-            // Somebody replaced it.
+            // Another program replaced the file.
             *self = Self::open(folder, self.campaign)?;
             return Ok(());
         }
@@ -339,7 +365,7 @@ impl Book {
         }
     }
 
-    /// The lines to add for what the files have now: entries that are new, and what became
+    /// Returns the lines to add for what the files have: entries that are new, and what became
     /// known of others.
     pub fn due(&self, timeline: &Timeline, present: &Present, today: NaiveDate) -> Vec<Line> {
         let mut lines = Vec::new();
@@ -352,6 +378,29 @@ impl Book {
                 date: today,
             });
         }
+        let mut next_id = self.last_id;
+        let found = self.found(timeline, present);
+        for (told, found) in present.entries.iter().zip(found) {
+            match found {
+                Some((known, Fate::Kept)) => lines.extend(told.more_than(known)),
+                other => {
+                    next_id += 1;
+                    let mut told = told.clone();
+                    if let Some((known, _)) = other {
+                        // The game forgets its reports with a load.
+                        told.learn(known.clone());
+                    }
+                    told.id = next_id;
+                    lines.push(Line::Entry(told));
+                }
+            }
+        }
+        lines.extend(self.new_payments(timeline, present));
+        lines
+    }
+
+    /// Returns for each entry of `present` the line here that is the same, if there is one.
+    fn found(&self, timeline: &Timeline, present: &Present) -> Vec<Option<(&Told, Fate)>> {
         let mut known: HashMap<(NaiveDate, &str), Vec<(&Told, Fate)>> = HashMap::new();
         for told in &self.entries {
             let fate = timeline.fate(&told.session, told.date);
@@ -379,46 +428,21 @@ impl Book {
                 }
             }
         }
-        let mut next_id = self.last_id;
-        for (told, found) in present.entries.iter().zip(found) {
-            match found {
-                Some((known, Fate::Kept)) => {
-                    let new = |new: &Option<String>, known: &Option<String>| {
-                        new.clone().filter(|_| known.is_none())
-                    };
-                    let kind = known.kind == OTHER && told.kind != OTHER;
-                    let kind = kind.then(|| told.kind.clone());
-                    let report = new(&told.report, &known.report);
-                    let outcome = new(&told.outcome, &known.outcome);
-                    if kind.is_some() || report.is_some() || outcome.is_some() {
-                        lines.push(Line::More {
-                            id: known.id,
-                            kind,
-                            report,
-                            outcome,
-                        });
-                    }
-                }
-                other => {
-                    next_id += 1;
-                    let mut told = told.clone();
-                    if let Some((known, _)) = other {
-                        // The game forgets its reports with a load.
-                        told.learn(known.clone());
-                    }
-                    told.id = next_id;
-                    lines.push(Line::Entry(told));
-                }
-            }
-        }
-        // The game keeps the ledger in the save, so after a load it is right again: what was
-        // paid in doubt counts only if it is there now. Of equal rows the number counts.
+        found
+    }
+
+    /// Returns the rows of the ledger that are not here yet.
+    ///
+    /// The game keeps the ledger in the save, so after a load it is right again: what was paid in
+    /// doubt counts only if it is there now. Of equal rows the number counts.
+    fn new_payments(&self, timeline: &Timeline, present: &Present) -> Vec<Line> {
         let kept = self.payments.iter();
         let kept = kept.filter(|row| timeline.fate(&row.session, row.date) == Fate::Kept);
         let mut known: HashMap<_, usize> = HashMap::new();
         for row in kept {
             *known.entry(row.key()).or_default() += 1;
         }
+        let mut lines = Vec::new();
         for row in &present.payments {
             match known.get_mut(&row.key()).filter(|count| **count > 0) {
                 Some(count) => *count -= 1,
@@ -428,7 +452,7 @@ impl Book {
         lines
     }
 
-    /// Only with the lock, and after `refresh`.
+    /// Adds lines to the file. Call it only with the lock, and after `refresh`.
     pub fn append(&mut self, folder: &Folder, lines: &[Line]) -> io::Result<()> {
         if lines.is_empty() {
             return Ok(());
@@ -455,8 +479,8 @@ impl Book {
         self.refresh(folder)
     }
 
-    /// The missions of the phase that began on `date`, also if a save of that day was loaded
-    /// since: then they are only a hint.
+    /// Returns the missions of the phase that began on `date`. After a load of a save of that day,
+    /// they are only a hint.
     pub fn phase_on(&self, timeline: &Timeline, date: NaiveDate) -> Option<(&Phase, Fate)> {
         let of_day = self.phases.iter().rev().filter(|phase| phase.date == date);
         let with_fate = of_day.map(|phase| (phase, timeline.fate(&phase.session, date)));
@@ -464,13 +488,13 @@ impl Book {
         usable.next()
     }
 
-    /// The last line on what the player holds that surely happened.
+    /// Returns the last line on what the player holds that surely happened.
     pub fn last_seen(&self, timeline: &Timeline) -> Option<&Seen> {
         let kept = |seen: &&Seen| timeline.fate(&seen.session, seen.date) == Fate::Kept;
         self.seen.iter().rev().find(kept)
     }
 
-    /// Everything that happened, with the lines that only the records of the history have.
+    /// Returns everything that happened, with the lines that only the records of the history have.
     pub fn read(&self, journal: Option<&Journal>, timeline: &Timeline) -> Chronicle {
         let is_kept = |session: &str, date| timeline.fate(session, date) == Fate::Kept;
         let entries = self.entries.iter();
@@ -494,7 +518,7 @@ impl Book {
             .filter(|told| events::says_nothing(&told.text))
             .map(|told| told.date)
             .collect();
-        // Of a phase that was seen twice, the later line.
+        // If a phase was seen twice, the later line counts.
         let mut phases: BTreeMap<NaiveDate, Phase> = BTreeMap::new();
         for phase in &self.phases {
             if is_kept(&phase.session, phase.date) {
@@ -544,7 +568,7 @@ enum Match {
 }
 
 impl Match {
-    /// Whether two lines with the same date and text are the same line.
+    /// Returns whether two lines with the same date and text are the same line.
     fn fits(&self, new: &Told, known: &Told) -> bool {
         let same_session = new.session == known.session;
         let numbers = new.number.zip(known.number).filter(|_| same_session);
@@ -558,8 +582,8 @@ impl Match {
     }
 }
 
-/// The lines in the records of the history that are not among `entries`. The history has no
-/// reports, and each line under both lists that had it.
+/// Returns the lines in the records of the history that are not among `entries`. The history does
+/// not have reports, and it has each line under both lists that had it.
 fn older_lines(journal: Option<&Journal>, entries: &[Told]) -> Vec<Told> {
     type Key = (NaiveDate, String);
     let mut count: BTreeMap<Key, [usize; 2]> = BTreeMap::new();
@@ -593,8 +617,7 @@ fn older_lines(journal: Option<&Journal>, entries: &[Told]) -> Vec<Told> {
     lines
 }
 
-/// What a tool gets to see of the book: what happened, and nothing from a future that was
-/// given up.
+/// What a tool gets to see of the book: what happened, without a future that was given up.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Chronicle {
     /// Newest first.
@@ -606,14 +629,14 @@ pub(crate) struct Chronicle {
     pub seen: Vec<Seen>,
     /// What the player's faction paid and got, the newest day first.
     pub payments: Vec<Payment>,
-    /// Since when a server records. What is older is what the game still had then.
+    /// Since when a server records. Anything older is what the game still had then.
     pub recorded_from: Option<NaiveDate>,
     /// Times between two records in which something can be missing.
     pub gaps: Vec<(NaiveDate, NaiveDate)>,
-    /// Days of a load of which a line may or may not have happened, and is left out.
+    /// Days of a load with a line that may or may not have happened, and is left out.
     pub lost_with_a_load: BTreeSet<NaiveDate>,
     pub damaged: bool,
-    /// Why it is not kept now, as a sentence.
+    /// Why the book is not kept, as a sentence.
     pub problem: Option<String>,
 }
 

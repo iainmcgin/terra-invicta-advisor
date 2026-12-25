@@ -19,7 +19,7 @@ use crate::history::{Past, record};
 use crate::query::rounded;
 use crate::rounding::{round1, round2};
 use crate::space_bodies::is_free;
-use signs::{MissionControl, Sign};
+use signs::{About, MissionControl, Sign};
 use watched::Watched;
 
 mod signs;
@@ -34,13 +34,13 @@ pub(crate) const DESCRIPTION: &str = "Each rival faction: stocks, Boost a month,
     `mission_control_returning`: when its disabled points recover. Only what your faction \
     can see.";
 
-/// Characters of JSON for the whole answer without its wrapper.
+/// The length of the whole answer without its wrapper, in characters of JSON.
 const LENGTH: usize = 5700;
 
-/// Signs, and likewise openings, of one rival.
+/// The most signs of one rival, and also the most openings.
 const MOST_LINES: usize = 30;
 
-/// How far back signs are looked for. Older ones say little about now.
+/// How far back signs are looked for, in days. An older one is little evidence for the present.
 const WINDOW_DAYS: u64 = 90;
 
 /// `FoundHabOperation.ActorCanPerformOperation` asks for as much free mission control as the
@@ -52,7 +52,7 @@ const DEFEND_INTERESTS: f64 = 20.0;
 
 const DAYS_PER_MONTH: f64 = 365.242_187_5 / 12.0;
 
-/// Later dates are only a direction.
+/// The most months for which a date is given. A later one is only a direction.
 const MOST_MONTHS: f64 = 24.0;
 
 const ABOUT: [&str; 3] = ["space", "earth", "all"];
@@ -106,18 +106,7 @@ pub(crate) fn rivals(
     let question = parse(given)?;
     let about = question.about.as_deref().unwrap_or("all");
     let one = question.faction.as_deref();
-    let one = one.map(|name| find_faction(s, name)).transpose()?;
-    if let Some(faction) = one.filter(|f| f.is_alien || f.id == s.player_faction.id) {
-        let instead = if faction.is_alien {
-            "`get_habs` with it as `faction`, or `changes`"
-        } else {
-            "`get_resources`"
-        };
-        return Err(format!(
-            "{} is not a rival here. Use {instead}.",
-            faction.name
-        ));
-    }
+    let one = one.map(|name| rival_named(s, name)).transpose()?;
     let snapshot = serde_json::to_value(s).map_err(|error| error.to_string())?;
     let now = record::state(&snapshot);
     let stocks = record::stocks(&snapshot);
@@ -136,10 +125,8 @@ pub(crate) fn rivals(
     };
     notes.extend(problem.filter(|problem| !notes.iter().any(|note| note.contains(problem))));
 
-    let rivals = s
-        .factions
-        .iter()
-        .filter(|f| !f.is_alien && f.id != s.player_faction.id);
+    let factions = s.factions.iter();
+    let rivals = factions.filter(|f| !f.is_alien && f.id != s.player_faction.id);
     let rivals: Vec<Rival> = rivals
         .map(|faction| Rival::new(s, faction, &now, &stocks, &watched, question.price))
         .collect();
@@ -150,45 +137,68 @@ pub(crate) fn rivals(
     notes.extend(watched.about_loads.clone());
     notes.push("Openings are not odds: use `evaluate_mission`.".to_string());
     if about != "earth" {
-        let known = shown
-            .iter()
-            .filter(|r| r.faction.completed_projects.is_some());
-        let known: Vec<&str> = known.map(|rival| rival.name()).collect();
-        notes.push(match known.is_empty() {
-            true => "Projects and surveys of rivals are hidden, and a base needs both.".to_string(),
-            false => format!(
-                "Known projects: {} (`rivals` in `include` of `get_resources`). Others are hidden, \
-                 surveys always, and a base needs both.",
-                known.join(", ")
-            ),
-        });
+        notes.push(about_projects(&shown));
     }
 
     let mut answer = json!({ "notes": notes });
     if let Some(from) = watched.from {
         answer["history_from"] = json!(from);
     }
-    if one.is_none() && about != "earth" {
-        answer["space_race"] = space_race(s, &now, &rivals);
-    }
     if one.is_none() {
+        if about != "earth" {
+            answer["space_race"] = space_race(s, &now, &rivals);
+        }
         // In each record they would take the room of a sign.
         if let Some(from) = watched.compared_from.filter(|_| about != "space") {
             answer["gained_and_lost_since"] = json!(from);
         }
     }
-    // A line for each rival in turn, while there is room.
+    put_rivals(&mut answer, &shown, about, one.is_some());
+    Ok(answer)
+}
+
+fn rival_named<'a>(s: &'a Snapshot, name: &str) -> Result<&'a Faction, String> {
+    let faction = find_faction(s, name)?;
+    let instead = if faction.is_alien {
+        "`get_habs` with it as `faction`, or `changes`"
+    } else if faction.id == s.player_faction.id {
+        "`get_resources`"
+    } else {
+        return Ok(faction);
+    };
+    Err(format!(
+        "{} is not a rival here. Use {instead}.",
+        faction.name
+    ))
+}
+
+fn about_projects(shown: &[&Rival]) -> String {
+    let known = shown.iter();
+    let known = known.filter(|rival| rival.faction.completed_projects.is_some());
+    let known: Vec<&str> = known.map(|rival| rival.name()).collect();
+    match known.is_empty() {
+        true => "Projects and surveys of rivals are hidden, and a base needs both.".to_string(),
+        false => format!(
+            "Known projects: {} (`rivals` in `include` of `get_resources`). Others are hidden, \
+             surveys always, and a base needs both.",
+            known.join(", ")
+        ),
+    }
+}
+
+/// Gives each rival one sign and one opening more, in turn, while there is room.
+fn put_rivals(answer: &mut Value, shown: &[&Rival], about: &str, alone: bool) {
     let mut most = vec![0; shown.len()];
     let show = |most: &[usize]| -> Value {
         let each = shown.iter().zip(most);
-        each.map(|(rival, most)| rival.show(about, *most, one.is_some()))
+        each.map(|(rival, most)| rival.show(about, *most, alone))
             .collect()
     };
     answer["rivals"] = show(&most);
-    let mut full = vec![false; shown.len()];
-    while full.contains(&false) {
+    let mut is_full = vec![false; shown.len()];
+    while is_full.contains(&false) {
         for i in 0..shown.len() {
-            if full[i] {
+            if is_full[i] {
                 continue;
             }
             most[i] += 1;
@@ -197,13 +207,12 @@ pub(crate) fn rivals(
             if answer.to_string().chars().count() > LENGTH {
                 most[i] -= 1;
                 answer["rivals"] = before;
-                full[i] = true;
+                is_full[i] = true;
             } else if most[i] >= MOST_LINES {
-                full[i] = true;
+                is_full[i] = true;
             }
         }
     }
-    Ok(answer)
 }
 
 fn parse(given: &JsonObject) -> Result<Question, String> {
@@ -231,7 +240,7 @@ fn parse(given: &JsonObject) -> Result<Question, String> {
     Ok(question)
 }
 
-/// Bodies on which a human base is known, and who could pay for the next one.
+/// Returns the bodies on which a human base is known, and who could pay for the next one.
 fn space_race(s: &Snapshot, now: &record::State, rivals: &[Rival]) -> Value {
     let humans: Vec<&str> = rivals.iter().map(|rival| rival.name()).collect();
     let me = section(now, "me").get("name").and_then(Value::as_str);
@@ -303,8 +312,8 @@ struct Earth {
     disabled: usize,
     defended: usize,
     executives: usize,
-    /// Mission control of its disabled points. `None` if the order of the points in a nation
-    /// is not the one that the game's rule needs.
+    /// The mission control of its disabled points. `None` if the order of the points in a nation is
+    /// not the one that the game's rule needs.
     returning: Option<i64>,
     openings: Vec<String>,
 }
@@ -357,7 +366,8 @@ impl<'a> Rival<'a> {
         &self.faction.name
     }
 
-    /// What the game shows of its incomes now, without those of 0. Not ready after a load.
+    /// Returns what the game shows of its present incomes, without those of 0. They are not ready
+    /// after a load.
     fn income(&self) -> Map<String, Value> {
         let is_unknown = |field: &str| self.faction.unknown.iter().any(|f| f == field);
         let income = self.faction.monthly_income.iter().flatten();
@@ -381,7 +391,8 @@ impl<'a> Rival<'a> {
             .is_some_and(|mc| mc.free() >= CREWED_CORE)
     }
 
-    /// 0 if it has the Boost now. `None` if that is not known, or never.
+    /// Returns the months until it can pay for a base: 0 if it has the Boost already. `None` if
+    /// that is not known, or never.
     fn months_to_base(&self) -> Option<f64> {
         let missing = self.price.as_ref()?.boost - self.boost()?;
         if missing <= 0.0 {
@@ -443,27 +454,12 @@ impl<'a> Rival<'a> {
         short
     }
 
-    /// `most` limits the signs and the openings. `alone` is for an answer about this rival only.
+    /// Returns the rival for an answer. `most` limits the signs and the openings. `alone` is for an
+    /// answer about this rival only.
     fn show(&self, about: &str, most: usize, alone: bool) -> Value {
-        let (space, on_earth) = (about != "earth", about != "space");
+        let (in_space, on_earth) = (about != "earth", about != "space");
         let mut shown = json!({ "faction": self.name() });
-        let mut stocks = Map::new();
-        for resource in record::RESOURCES {
-            let value = self.stocks[resource].as_f64();
-            // Six zeros for each rival say no more than the sign that no mine is running.
-            let of_space = !["Money", "Influence", "Operations", "Boost"].contains(&resource);
-            if let Some(value) = value.filter(|value| !of_space || *value != 0.0) {
-                stocks.insert(resource.to_string(), json!(tenths(value)));
-            }
-        }
-        if self.stocks.as_object().is_none_or(Map::is_empty) {
-            shown["stocks"] = json!("not visible now");
-            if let Some((date, last)) = self.watched.last_stocks(self.name()) {
-                shown["stocks_last_seen"] = json!({ "date": date, "stocks": last });
-            }
-        } else {
-            shown["stocks"] = stocks.into();
-        }
+        self.put_stocks(&mut shown);
         if alone {
             let income = self.income();
             if !income.is_empty() {
@@ -476,60 +472,17 @@ impl<'a> Rival<'a> {
         } else if let Some(treaties) = &self.faction.treaties {
             shown["treaties_with_you"] = json!(treaties);
         }
-        if space {
-            shown["boost_per_month"] = match &self.boost_month {
-                Some((value, basis)) => {
-                    let value = rounded(round2(*value));
-                    json!({ "value": value, "basis": basis })
-                }
-                None => json!("not known"),
-            };
-            shown["mission_control"] = match &self.mission_control {
-                Some(mc) => json!(format!("{} of {} in use", mc.used, mc.capacity)),
-                None => json!("not visible now"),
-            };
-            if self.earth.returning != Some(0) {
-                shown["mission_control_returning"] = json!(self.earth.returning);
-            }
-            shown["next_base"] = self.next_base();
-            let habs = self.habs(alone);
-            let left_out = habs
-                .len()
-                .saturating_sub(if alone { MOST_LINES } else { 4 });
-            shown["habs"] = json!(habs[..habs.len() - left_out]);
-            if left_out > 0 {
-                shown["more_habs"] = json!(left_out);
-            }
+        if in_space {
+            self.put_space(&mut shown, alone);
         }
         if on_earth {
-            let mut earth = json!({
-                "points": self.earth.points,
-                "disabled": self.earth.disabled,
-                "defended": self.earth.defended,
-                "executives": self.earth.executives,
-            });
-            if let Some(from) = self.watched.compared_from {
-                let (gained, lost) = self.watched.gained_and_lost(self.name());
-                if alone {
-                    earth["since"] = json!(from);
-                }
-                earth["gained"] = json!(gained);
-                earth["lost"] = json!(lost);
-            }
-            shown["earth"] = earth;
-            let openings = &self.earth.openings;
-            if !openings.is_empty() {
-                shown["openings"] = json!(openings[..openings.len().min(most)]);
-                if openings.len() > most {
-                    shown["more_openings"] = json!(openings.len() - most);
-                }
-            }
+            self.put_earth(&mut shown, most, alone);
         }
         shown["short_of"] = json!(self.short_of());
         let signs = self.signs.iter().filter(|sign| match sign.about {
-            signs::About::Space => space,
-            signs::About::Earth => on_earth,
-            signs::About::Both => true,
+            About::Space => in_space,
+            About::Earth => on_earth,
+            About::Both => true,
         });
         let signs: Vec<Value> = signs.map(Sign::show).collect();
         shown["signs"] = json!(signs[..signs.len().min(most)]);
@@ -539,7 +492,76 @@ impl<'a> Rival<'a> {
         shown
     }
 
-    /// With `in_full`, what they build is named.
+    fn put_stocks(&self, shown: &mut Value) {
+        if self.stocks.as_object().is_none_or(Map::is_empty) {
+            shown["stocks"] = json!("not visible now");
+            if let Some((date, last)) = self.watched.last_stocks(self.name()) {
+                shown["stocks_last_seen"] = json!({ "date": date, "stocks": last });
+            }
+            return;
+        }
+        let mut stocks = Map::new();
+        for resource in record::RESOURCES {
+            // Six zeros for each rival add nothing to the sign that no mine is running.
+            let of_space = !["Money", "Influence", "Operations", "Boost"].contains(&resource);
+            let value = self.stocks[resource].as_f64();
+            if let Some(value) = value.filter(|value| !of_space || *value != 0.0) {
+                stocks.insert(resource.to_string(), tenths(value));
+            }
+        }
+        shown["stocks"] = stocks.into();
+    }
+
+    fn put_space(&self, shown: &mut Value, alone: bool) {
+        shown["boost_per_month"] = match &self.boost_month {
+            Some((value, basis)) => {
+                let value = rounded(round2(*value));
+                json!({ "value": value, "basis": basis })
+            }
+            None => json!("not known"),
+        };
+        shown["mission_control"] = match &self.mission_control {
+            Some(mc) => json!(format!("{} of {} in use", mc.used, mc.capacity)),
+            None => json!("not visible now"),
+        };
+        if self.earth.returning != Some(0) {
+            shown["mission_control_returning"] = json!(self.earth.returning);
+        }
+        shown["next_base"] = self.next_base();
+        let habs = self.habs(alone);
+        let most = if alone { MOST_LINES } else { 4 };
+        shown["habs"] = json!(habs[..habs.len().min(most)]);
+        if habs.len() > most {
+            shown["more_habs"] = json!(habs.len() - most);
+        }
+    }
+
+    fn put_earth(&self, shown: &mut Value, most: usize, alone: bool) {
+        let mut earth = json!({
+            "points": self.earth.points,
+            "disabled": self.earth.disabled,
+            "defended": self.earth.defended,
+            "executives": self.earth.executives,
+        });
+        if let Some(from) = self.watched.compared_from {
+            let (gained, lost) = self.watched.gained_and_lost(self.name());
+            if alone {
+                earth["since"] = json!(from);
+            }
+            earth["gained"] = json!(gained);
+            earth["lost"] = json!(lost);
+        }
+        shown["earth"] = earth;
+        let openings = &self.earth.openings;
+        if !openings.is_empty() {
+            shown["openings"] = json!(openings[..openings.len().min(most)]);
+            if openings.len() > most {
+                shown["more_openings"] = json!(openings.len() - most);
+            }
+        }
+    }
+
+    /// Returns the habs in lines. With `in_full`, what they build is named.
     fn habs(&self, in_full: bool) -> Vec<String> {
         let habs = section(self.now, "habs").values();
         let habs = habs.filter(|hab| text(hab, "faction") == self.name());
@@ -620,10 +642,11 @@ impl Earth {
     }
 }
 
-/// The mission control that point `i` of a nation gives. Each has a whole share, and the last
-/// ones have one more until the rest is given out (`TINationState.GetMissionControlFromControlPoint`).
-/// The executive is the last (`TIControlPoint.get_executive`): if it is not here, the list
-/// has another order.
+/// Returns the mission control that point `i` of a nation gives.
+///
+/// Each has a whole share, and the last ones have one more until the rest is given out
+/// (`TINationState.GetMissionControlFromControlPoint`). The executive is the last
+/// (`TIControlPoint.get_executive`): if it is not here, the list has another order.
 fn mission_control_of(nation: &Value, points: &[Value], i: usize) -> Option<i64> {
     let total = nation["mission_control"].as_i64()?;
     let count = i64::try_from(points.len()).ok()?;
@@ -637,7 +660,7 @@ fn mission_control_of(nation: &Value, points: &[Value], i: usize) -> Option<i64>
     Some(total / count + i64::from(is_last))
 }
 
-/// What a base would cost this rival.
+/// Returns what a base would cost this rival.
 fn price_for(s: &Snapshot, name: &str, watched: &Watched, given: Option<f64>) -> Option<Price> {
     if let Some(boost) = given {
         let basis = "as you asked".to_string();
@@ -665,7 +688,7 @@ fn price_for(s: &Snapshot, name: &str, watched: &Watched, given: Option<f64>) ->
     Some(Price { boost, basis })
 }
 
-/// The game's screens show no more of a rival's stocks.
+/// Rounds a stock of a rival to tenths, which is all that the game's screens show.
 fn tenths(number: f64) -> Value {
     json!(rounded(round1(number)))
 }

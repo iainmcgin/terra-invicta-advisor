@@ -78,7 +78,7 @@ namespace TerraInvictaAdvisor.Core
 
         private readonly List<KeyValuePair<DateTime, ToldEvent>> events = new List<KeyValuePair<DateTime, ToldEvent>>();
 
-        // How often each event was in each source, and how often it is kept.
+        // How often each event was in each source, and how often `events` has it.
         private readonly Dictionary<string, int> seen = new Dictionary<string, int>();
         private readonly Dictionary<string, int> kept = new Dictionary<string, int>();
 
@@ -93,7 +93,7 @@ namespace TerraInvictaAdvisor.Core
         public static string LogKindOf(string templateName)
         {
             if (string.IsNullOrEmpty(templateName)) return "other";
-            // With an ending for missions that cost nothing, repeat, or are those of a spy.
+            // The game adds an ending for missions that are free, repeated or done by a spy.
             if (templateName.StartsWith("LogMissionOutcome", StringComparison.Ordinal)) return "mission";
             if (templateName == "AlertNarrativeEvent") return "choice";
             if (templateName == "LogNarrativeEventResolution") return "choice_result";
@@ -107,7 +107,7 @@ namespace TerraInvictaAdvisor.Core
             return kind == "mission" && outcome != "None" ? outcome : null;
         }
 
-        // The same event can be in the news and in a log of the summary panel. Two equal ones in one source
+        // The news and a log of the summary panel can both have the same event. Two equal ones in one source
         // are two events, such as two equal modules destroyed at once.
         public void Add(string source, DateTime when, ToldEvent record)
         {
@@ -125,7 +125,7 @@ namespace TerraInvictaAdvisor.Core
             return counts.TryGetValue(key, out count) ? count : 0;
         }
 
-        // The report of an event, from every message that could be its own. Null if they differ.
+        // The report of an event, from every message that could be the event's own. Null if they differ.
         public static string OnlyText(IEnumerable<string> texts)
         {
             string[] different = texts.Distinct().Take(2).ToArray();

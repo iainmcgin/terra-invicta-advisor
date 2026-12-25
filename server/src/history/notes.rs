@@ -13,7 +13,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 pub(super) const FORMAT: i64 = 1;
-/// So that they stay something to read, and not a diary.
+/// The most open notes, so that they stay something to read, and not a diary.
 pub(crate) const MOST: usize = 40;
 pub(crate) const LONGEST: usize = 300;
 pub(crate) const LONGEST_STRATEGY: usize = 1200;
@@ -21,7 +21,7 @@ pub(crate) const LONGEST_STRATEGY: usize = 1200;
 pub(crate) const FIRST_PLAN: u64 = 1001;
 /// Days without a change after which an open decision without a later date is old.
 const OLD_AFTER: i64 = 90;
-/// More than the limits here allow.
+/// The most bytes that are read. It is more than the limits here allow.
 pub(super) const MOST_BYTES: u64 = 8 << 20;
 const MOST_VERSIONS: usize = 20;
 const MOST_SET_ASIDE: usize = 40;
@@ -54,7 +54,7 @@ impl Kind {
 pub(crate) struct Version {
     /// The game date on which this was written.
     pub on: NaiveDate,
-    /// The session in which it was written. A load starts a new one.
+    /// The session in which this was written. A load starts another one.
     pub session: String,
     pub text: String,
     pub check_by: Option<NaiveDate>,
@@ -68,7 +68,7 @@ pub(crate) struct Version {
 pub(crate) struct Note {
     pub number: u64,
     pub kind: Kind,
-    /// Never empty, oldest first.
+    /// The versions, oldest first. There is always at least one.
     pub versions: Vec<Version>,
 }
 
@@ -90,12 +90,12 @@ impl Note {
         self.is_open() && date.is_some_and(|date| date <= today)
     }
 
-    /// `revisit`, if it is a date.
+    /// Returns `revisit`, if it is a date.
     pub fn revisit_on(&self) -> Option<NaiveDate> {
         self.now().revisit.as_ref()?.parse().ok()
     }
 
-    /// Whether it takes one of the places for open notes.
+    /// Returns whether it takes one of the places for open notes.
     pub fn counts(&self, today: NaiveDate) -> bool {
         let is_old = self.kind == Kind::Decision
             && (today - self.now().on).num_days() > OLD_AFTER
@@ -103,7 +103,7 @@ impl Note {
         matches!(self.now().state.as_str(), "open" | "proposed") && !is_old
     }
 
-    /// Replaces the version of the same day, so that corrections do not pile up.
+    /// Adds a version. It replaces one of the same day, so that corrections do not pile up.
     pub fn change(&mut self, version: Version) {
         if self.versions.len() > 1 && self.now().on == version.on {
             self.versions.pop();
@@ -120,7 +120,7 @@ pub(crate) struct Notes {
     pub format: i64,
     pub next_number: u64,
     pub notes: Vec<Note>,
-    /// From a future that was given up. An answer can have only their count.
+    /// Notes from a future that was given up. An answer can have only their count.
     set_aside: Vec<SetAside>,
     /// The next number of a strategy or decision. In their file, it is `next_number`.
     #[serde(skip)]
@@ -133,7 +133,7 @@ pub(crate) struct Notes {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct SetAside {
     note: Note,
-    /// Whether the player was asked about it.
+    /// Whether it was dismissed (`dismiss_set_aside`), and so is not counted again.
     told: bool,
 }
 
@@ -160,7 +160,7 @@ impl Notes {
         (notes.format == FORMAT && whole).then_some(notes)
     }
 
-    /// These with the strategies and decisions of the other file.
+    /// Returns these notes with the strategies and decisions of the other file.
     pub fn with_plans(mut self, plans: Result<Self, String>) -> Self {
         let plans = match plans {
             Ok(plans) => plans,
@@ -175,7 +175,7 @@ impl Notes {
         self
     }
 
-    /// The two files: goals and predictions, strategies and decisions.
+    /// Returns the contents of the two files: goals and predictions, strategies and decisions.
     pub fn in_files(&self) -> [Self; 2] {
         [false, true].map(|plans| {
             let mut file = self.clone();
@@ -189,7 +189,7 @@ impl Notes {
         })
     }
 
-    /// A number that no note ever had.
+    /// Returns a number that no note ever had.
     pub fn new_number(&mut self, kind: Kind) -> u64 {
         let next = match kind.is_plan() {
             true => &mut self.next_plan,
@@ -209,13 +209,14 @@ impl Notes {
         changed
     }
 
-    /// Also what was set aside of it, so that nothing of its text stays.
+    /// Removes a note, and also what was set aside of it, so that nothing of its text stays.
     pub fn delete(&mut self, number: u64) {
         self.notes.retain(|note| note.number != number);
         self.set_aside.retain(|aside| aside.note.number != number);
     }
 
-    /// How many notes were set aside, whole or a later change of them, and not dismissed yet.
+    /// Returns how many notes were set aside, whole or a later change of them, and not dismissed
+    /// yet.
     pub fn count_set_aside(&self) -> usize {
         let new = self.set_aside.iter().filter(|aside| !aside.told);
         new.map(|aside| aside.note.number)
@@ -223,13 +224,14 @@ impl Notes {
             .len()
     }
 
-    /// Whether a strategy is among those, so that the player had one.
+    /// Returns whether a strategy is among those, so that the player had one.
     pub fn strategy_was_set_aside(&self) -> bool {
         let mut new = self.set_aside.iter().filter(|aside| !aside.told);
         new.any(|aside| aside.note.kind == Kind::Strategy)
     }
 
-    /// Those that are set aside now are not counted again. How many there were.
+    /// Dismisses the notes that are set aside, so that they are not counted again. Returns how many
+    /// there were.
     pub fn dismiss_set_aside(&mut self) -> usize {
         let count = self.count_set_aside();
         self.set_aside
@@ -238,12 +240,13 @@ impl Notes {
         count
     }
 
-    /// Sets aside what another session than `session` wrote after `last`. Whether anything was.
+    /// Sets aside what another session than `session` wrote after `last`. Returns whether there was
+    /// any.
     pub fn set_aside_after(&mut self, last: NaiveDate, session: &str) -> bool {
         self.set_aside(|version| version.on > last && version.session != session)
     }
 
-    /// Sets aside each version that `is_later` is true for. Whether there was any.
+    /// Sets aside each version for which `is_later` is true. Returns whether there was any.
     pub fn set_aside(&mut self, is_later: impl Fn(&Version) -> bool) -> bool {
         let later = |note: &Note| note.versions.iter().any(&is_later);
         let (changed, mut kept): (Vec<Note>, Vec<Note>) =

@@ -7,7 +7,7 @@ Ask an AI assistant about your Terra Invicta campaign while you play. It only se
 
 You can ask "What should I research next?", "Who should run Control Nation, and where?", "Can I afford another control point?" or "Would they take this trade?". [docs/using.md](docs/using.md) has more details.
 
-This is an unofficial fan project. It is not made or endorsed by Pavonis Interactive or Hooded Horse, and it contains none of the game's files.
+This is an unofficial fan project. It is not made or endorsed by Pavonis Interactive or Hooded Horse, and it does not contain any of the game's files.
 
 > **Spoilers:** the source code, [docs/visibility.md](docs/visibility.md) and [docs/decisions.md](docs/decisions.md) name things from late in the game. This page does not.
 
@@ -39,7 +39,12 @@ These steps are for the Steam version on Windows. The mod is built for game vers
    It finds the game in your Steam libraries. If not, it says so: add `--game-dir` and the game's folder.
 6. **Start the game.** **Terra Invicta Advisor** must be in the manager's list (Ctrl+F10), turned on. Load a campaign, wait a few seconds for data to be exported, then ask for a summary of your campaign.
 
-To remove it, delete the mod's folder and the server, remove the server from your agent's settings, and delete the data in `%LOCALAPPDATA%\terra-invicta-advisor` and `%USERPROFILE%\AppData\LocalLow\Pavonis Interactive\TerraInvicta\TerraInvictaAdvisor`.
+To remove it:
+
+- Delete the mod's folder and the server, and remove the server from your agent's settings.
+- Delete the history and notes in `%LOCALAPPDATA%\terra-invicta-advisor`.
+- Delete the exported data in `%USERPROFILE%\AppData\LocalLow\Pavonis Interactive\TerraInvicta\TerraInvictaAdvisor`.
+
 [docs/building.md](docs/building.md) has problems and fixes, how to remove the manager too, and the setup with WSL2.
 
 ## Check a download

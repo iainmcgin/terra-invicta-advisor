@@ -1,6 +1,6 @@
 # Building without the game
 
-The mod compiles against the game's assemblies, which may not be distributed. This folder
+The mod compiles against the game's assemblies, which must not be distributed. This folder
 stands in for them where the game is not installed, such as in CI: `REFS=ref ./build.sh`.
 The DLL is the same to the byte as the one built against the game. `just check-refs` shows
 that, on a computer that has the game.

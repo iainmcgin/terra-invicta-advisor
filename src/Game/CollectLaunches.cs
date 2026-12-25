@@ -32,7 +32,7 @@ namespace TerraInvictaAdvisor
         {
             TIResourcesCost cost = probe.EarthCost(player, body);
             var launch = new Launch { Kind = "probe", Cost = CostOf(cost, Payments) };
-            // It depends on how many sites are taken, also by bases that the player does not know of.
+            // The days depend on how many sites are taken, also by bases that the player does not know of.
             // The screens show it only for a cost that the player can pay.
             if (CanPay(player, cost)) launch.Days = DaysOf(cost);
             return launch;
@@ -63,7 +63,7 @@ namespace TerraInvictaAdvisor
             return CostsAt(player, founding.CoreModule(false), body.habSites.Where(site => site.hab == null));
         }
 
-        // Of a base that the player does not know of, only `free` tells. Nothing else, also not in `errors`.
+        // Only `free` may tell of a base that the player does not know of. Every other field, and `errors`, must not.
         private static bool HasKnownBase(TIFactionState player, TIHabSiteState site)
         {
             return Reads.Holds(() => site.hasPlannedOrOperatingBase && player.HasIntelOnSpaceAssetLocation(site.hab));
@@ -112,7 +112,7 @@ namespace TerraInvictaAdvisor
             return cost.CanAfford(player, 1f, null, float.PositiveInfinity);
         }
 
-        // The game asks AvailableMissionControl, which refreshes a stale total. So this is false while one is stale.
+        // The game asks AvailableMissionControl, which refreshes a stale total. This is false instead while one is stale.
         private static bool HasMissionControlFor(TIFactionState player, TIHabModuleTemplate core)
         {
             return !PrivateState.IsIncomeDirty(player, FactionResource.MissionControl)

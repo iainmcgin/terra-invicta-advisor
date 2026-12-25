@@ -1,9 +1,11 @@
 //! Which orgs of other factions the player has seen, where and when.
 //!
-//! The game shows them only now and then: in a trade window, in the panel of a councilor, in the
-//! list of targets for a takeover. A file of JSON lines beside the history, which only grows, so
-//! that a loaded save can take back what came after it. In a file of its own, because an older
-//! server counts a line that it does not know as damage.
+//! The game shows them only at times: in a trade window, in the panel of a councilor, in the list
+//! of targets for a takeover.
+//!
+//! They are JSON lines in a file beside the history, which only grows, so that a loaded save can
+//! take back what came after it. The file is their own, because an older server counts a line that
+//! it does not know as damage.
 //!
 //! - `orgs`: the format.
 //! - `look`: orgs of one faction that a screen showed.
@@ -21,11 +23,11 @@ use super::lines::Lines;
 use super::timeline::{Fate, Timeline};
 use crate::contract::{Org, Ref, Screen, Snapshot};
 
-/// Raise it when an older server would misread the file.
+/// The format of the file. Raise it when an older server would misread the file.
 const FORMAT: i64 = 1;
 const POOL_EVERY_DAYS: i64 = 30;
-/// A line that cannot be read is told of for so long in the game. Later looks have the orgs again
-/// by then, and each answer has the day on which an org was seen.
+/// The game days for which an answer tells about a line that cannot be read. Later looks have the
+/// orgs again by then, and each answer has the day on which an org was seen.
 const DAMAGE_DAYS: i64 = 90;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -34,7 +36,7 @@ pub(crate) enum SeenIn {
     TradeWindow,
     CouncilorPanel,
     TakeoverTargets,
-    /// `pool_orgs`: names only.
+    /// `pool_orgs`, which has only names.
     Pool,
 }
 
@@ -56,19 +58,20 @@ pub(super) struct Look {
     date: NaiveDate,
     faction: Ref,
     seen_in: SeenIn,
-    /// New, or not as they were.
+    /// Orgs that are new or have changed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     orgs: Vec<Org>,
-    /// By ID: as they were.
+    /// The IDs of the orgs that have not changed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     same: Vec<i64>,
-    /// Of a trade window: an org could not be read.
+    /// Whether an org of a trade window could not be read.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     partial: bool,
-    /// Councilors of whom every org is in this look.
+    /// The councilors of whom every org is in this look.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     councilors: BTreeSet<i64>,
-    /// Of `pool_orgs`, which never has all: what is missing there says nothing.
+    /// The names in `pool_orgs`, which never has all: an org that is missing there can still be in
+    /// the pool.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     names: BTreeSet<String>,
 }
@@ -97,12 +100,13 @@ pub(crate) struct Sighting {
     pub faction: Ref,
     pub date: NaiveDate,
     pub seen_in: SeenIn,
-    /// On the day of a load, before it: perhaps after the save.
+    /// Whether it was seen on the day of a load, before it, and so perhaps after the save.
     pub in_doubt: bool,
-    /// A later list did not have it. It can still be theirs: the trade window lists only what can
-    /// be traded (`TIFactionState.CanTradeOrg`: the player may have it, and no councilor needs
-    /// it), and an org that left its councilor may be in the pool. So only a look at it elsewhere
-    /// takes it from the faction.
+    /// A later list that did not have it. It can still be theirs.
+    ///
+    /// The trade window lists only what can be traded (`TIFactionState.CanTradeOrg`: the player may
+    /// have it, and no councilor needs it). An org that left its councilor might be in the pool. So
+    /// only a look at it elsewhere takes it from the faction.
     pub missed: Option<(NaiveDate, SeenIn)>,
 }
 
@@ -116,7 +120,7 @@ pub(crate) struct Sightings {
     names: BTreeMap<String, (i64, NaiveDate)>,
     /// The last pool of each faction that is written down.
     pools: BTreeMap<i64, (NaiveDate, BTreeSet<String>)>,
-    /// Why they are not kept now or not all known, in sentences.
+    /// Why the orgs are not kept or not all known, in sentences.
     pub problem: Option<String>,
 }
 
@@ -138,12 +142,13 @@ impl Sightings {
         self.all().filter(move |seen| seen.faction.id == faction)
     }
 
-    /// The day of the last trade window with it, whose list had all that could be traded then.
+    /// Returns the day of the last trade window with the faction. Its list had all that could be
+    /// traded then.
     pub fn last_window(&self, faction: i64) -> Option<NaiveDate> {
         self.windows.get(&faction).copied()
     }
 
-    /// Orgs of it of which only the name was seen, with the day.
+    /// Returns the orgs of the faction of which only the name was seen, with the day.
     pub fn names_of(&self, faction: i64) -> impl Iterator<Item = (&str, NaiveDate)> {
         let names = self.names.iter();
         let names = names.filter(move |(_, (holder, _))| *holder == faction);
@@ -184,7 +189,7 @@ impl Sightings {
         }
     }
 
-    /// The names of a pool. What such an org gives is known only if it was seen before.
+    /// Takes in the names of a pool. What such an org gives is known only if it was seen before.
     fn pool(&mut self, look: &Look, in_doubt: bool) {
         for name in &look.names {
             let namesakes = self.orgs.values().filter(|seen| seen.org.name == *name);
@@ -192,7 +197,7 @@ impl Sightings {
             let theirs = namesakes
                 .iter()
                 .find(|(_, holder)| *holder == look.faction.id);
-            // Which of two with one name has moved is not known.
+            // If two orgs have one name, it is not known which has moved.
             let only = namesakes.first().filter(|_| namesakes.len() == 1);
             if let Some((id, _)) = theirs.or(only) {
                 let is_told = |known: &Sighting| {
@@ -265,7 +270,7 @@ impl Sightings {
         }
     }
 
-    /// A look that perhaps never happened only adds what nothing else tells.
+    /// Takes in a look that perhaps never happened. It adds only what no other look has.
     fn glance(&mut self, look: &Look) {
         if look.seen_in == SeenIn::Pool {
             return self.pool(look, true);
@@ -276,10 +281,10 @@ impl Sightings {
         }
     }
 
-    /// What to write so that `look` is remembered. `None`: it tells nothing new.
+    /// Returns what to write so that `look` is remembered, or `None` if all of it is known.
     fn news(&self, look: &Look) -> Option<Look> {
         if look.seen_in == SeenIn::Pool {
-            // It is there on each day, so only a change is written, or one line a month.
+            // The pool is there on each day, so only a change is written, or one line a month.
             let is_new = self
                 .pools
                 .get(&look.faction.id)
@@ -344,7 +349,7 @@ impl Look {
         }
     }
 
-    /// What an open trade window lists of the other faction.
+    /// Returns what an open trade window lists of the other faction.
     pub fn in_window(screen: &Screen) -> Option<Self> {
         let trade = screen.trade.as_ref()?;
         let offers = &trade.offers.as_ref()?.theirs;
@@ -352,7 +357,8 @@ impl Look {
             .orgs
             .iter()
             .map(|offered| without_strangers(&offered.org));
-        // Not what lies on the table: when a window opens, it can still be that of the last one.
+        // What lies on the table is left out: when a window opens, it can still be that of the last
+        // one.
         Some(Self {
             session: screen.session.clone(),
             date: screen.game_date,
@@ -366,7 +372,7 @@ impl Look {
         })
     }
 
-    /// What the other screens show now.
+    /// Returns what the other screens show.
     fn in_snapshot(s: &Snapshot) -> Vec<Self> {
         let mut looks: BTreeMap<(i64, SeenIn), Self> = BTreeMap::new();
         let empty = |faction: &Ref, seen_in| Self {
@@ -425,8 +431,11 @@ impl Look {
     }
 }
 
-/// The ID of a councilor whom the player cannot identify is new in each file, and says that the
-/// two are the same.
+/// Returns the org without its holder, if that is a councilor whom the player cannot identify.
+///
+/// The holder would have the temporary number of an unidentified councilor. That says that the two
+/// are one person, and the org's faction would then give away the councilor's. The mod names a
+/// holder only if the player can identify them, so this is a second safeguard.
 pub(super) fn without_strangers(org: &Org) -> Org {
     let mut org = org.clone();
     if org.councilor.as_ref().is_some_and(|holder| holder.id < 0) {
@@ -447,7 +456,8 @@ impl Memory {
         Ok(Self { lines })
     }
 
-    /// Half a line can be one that another server is writing now, so that one is waited for.
+    /// Opens the file. If it ends in half a line, another server can be writing it, so it is read
+    /// again with the lock.
     pub fn open_whole(folder: &Folder, campaign: Campaign) -> io::Result<Self> {
         let memory = Self::open(folder, campaign)?;
         if !memory.is_torn() {
@@ -486,14 +496,14 @@ impl Memory {
         sightings
     }
 
-    /// What is remembered, without what is from a future that was given up.
+    /// Returns what is remembered, without what is from a future that was given up.
     pub fn sightings(&self, timeline: &Timeline, today: NaiveDate) -> Sightings {
         let mut sightings = self.remembered(timeline);
         sightings.problem = self.problem(today);
         sightings
     }
 
-    /// The day of a line, or of the last one before it.
+    /// Returns the day of a line, or of the last one before it.
     fn day_of(&self, line: usize) -> Option<NaiveDate> {
         let day = |line: &Line| match line {
             Line::Orgs { .. } => None,
@@ -504,7 +514,7 @@ impl Memory {
         before.iter().rev().chain(after).find_map(day)
     }
 
-    /// Why not all that was seen is known.
+    /// Returns why not all that was seen is known.
     fn problem(&self, today: NaiveDate) -> Option<String> {
         if self.is_too_new() {
             let text = "What was seen of the orgs of other factions is in a file of a newer server, \
@@ -515,7 +525,7 @@ impl Memory {
             let day = self.day_of(**line);
             day.is_none_or(|day| (today - day).num_days() <= DAMAGE_DAYS)
         };
-        // Half a line at the end is what a crash leaves.
+        // A crash leaves half a line at the end.
         let damaged = self.lines.damaged.iter().filter(is_recent).count();
         let damaged = damaged + usize::from(self.lines.torn);
         (damaged > 0).then(|| {
@@ -563,7 +573,7 @@ impl Sightings {
         let mut lines = Vec::new();
         let windows = windows.iter().filter(|look| look.session == s.session);
         let own: Vec<&Org> = s.orgs.iter().flatten().collect();
-        // The window last: it says also what is not on offer.
+        // The window comes last, because it also says what is not on offer.
         for mut look in Look::in_snapshot(s).into_iter().chain(windows.cloned()) {
             // Both files are written apart, and the player's own orgs are certain.
             look.orgs
@@ -575,7 +585,7 @@ impl Sightings {
                 lines.push(Line::Look(news));
             }
         }
-        // Bought, traded or for sale.
+        // Such an org was bought, traded or is for sale.
         let is_theirs = |org: &&&Org| {
             let known = self.orgs.get(&org.id);
             known.is_some_and(|known| known.date <= s.game_date)
@@ -599,7 +609,7 @@ impl Sightings {
         lines
     }
 
-    /// Also with what could not be written.
+    /// Adds what the screens show, also if it could not be written.
     pub(crate) fn with_the_present(mut self, screen: Option<&Screen>, s: &Snapshot) -> Self {
         let window = screen.and_then(Look::in_window);
         self.learn(window.as_slice(), s);

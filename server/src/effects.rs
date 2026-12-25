@@ -2,8 +2,8 @@
 //!
 //! `TITechTemplate.BenefitsDescription` and `TIProjectTemplate.BenefitsDescription`
 //! print `TIEffectTemplate.description(player's faction, null)` for every effect,
-//! without a condition. So whoever is shown the tech or project is shown these texts,
-//! and only an effect of a shown record may be passed to this module.
+//! without a condition. So whoever is shown the tech or project is shown these texts. Pass only an
+//! effect of a shown record to this module.
 //!
 //! All of it comes from the disassembly of game version 1.0.65. The one text compared
 //! with the running game is Effect_SpaceTugs, "11%".
@@ -76,8 +76,8 @@ impl<'a> Files<'a> {
         })
     }
 
-    /// The effect's line on the game's screen. `None` if the game shows no line: some
-    /// texts are only `<skip/>`, which `LocalizationManager.ProcessLocEntry` empties.
+    /// Returns the effect's line on the game's screen, or `None` if the game leaves the line out.
+    /// Some texts are only `<skip/>`, which `LocalizationManager.ProcessLocEntry` empties.
     fn describe(&self, id: &str, faction: Option<&str>) -> Option<String> {
         let effect = self.records.iter().find(|r| text(r, "dataName") == id);
         let raw = self.texts.get(&format!("{EFFECT_FILE}.description.{id}"));
@@ -94,7 +94,7 @@ impl<'a> Files<'a> {
         (!line.is_empty()).then(|| line.to_string())
     }
 
-    /// The effect's line, with the exact value if the game rounds it a lot.
+    /// Returns the effect's line, with the exact value if the game rounds it a lot.
     pub(crate) fn line(&self, id: &str, faction: Option<&str>) -> Option<String> {
         let line = self.describe(id, faction)?;
         Some(match self.exact(id) {
@@ -103,7 +103,7 @@ impl<'a> Files<'a> {
         })
     }
 
-    /// The percentage in the effect's line before the game rounds it, if rounding changes
+    /// Returns the percentage in the effect's line before the game rounds it, if rounding changes
     /// it by more than a tenth: the game shows 0.5% as 1%.
     fn exact(&self, id: &str) -> Option<String> {
         let effect = self.records.iter().find(|r| text(r, "dataName") == id)?;
@@ -121,9 +121,10 @@ impl<'a> Files<'a> {
         ))
     }
 
-    /// What `TIEffectTemplate.description` puts in each placeholder. One that needs a
-    /// nation, a councilor or a second target has no value here, and says so. Those are
-    /// for narrative events: no tech or project uses one.
+    /// Returns what `TIEffectTemplate.description` puts in each placeholder.
+    ///
+    /// One that needs a nation, a councilor or a second target has no value here, and says so.
+    /// Those are for narrative events: no tech or project uses one.
     fn placeholders(&self, effect: &Record, raw: &str, faction: Option<&str>) -> Vec<String> {
         // The game keeps both as 32-bit numbers, which can decide how one is rounded.
         let field = |name| effect.get(name).and_then(Value::as_f64).map(|n| n as f32);
@@ -143,7 +144,7 @@ impl<'a> Files<'a> {
             .collect()
     }
 
-    /// The on-screen name of the region or trait that an effect names. A map region is
+    /// Returns the on-screen name of the region or trait that an effect names. A map region is
     /// called what the region on it is: `TIMapRegionTemplate.get_displayName`,
     /// `GameStateManager.MapRegionLookup`, `TIRegionState.InitWithTemplate`.
     fn name(&self, id: &str) -> Option<String> {
@@ -173,7 +174,7 @@ impl<'a> Files<'a> {
     }
 }
 
-/// What a placeholder that shows a percentage shows, as a fraction.
+/// Returns what a placeholder for a percentage shows, as a fraction.
 fn fraction(placeholder: usize, value: f32) -> Option<f32> {
     match placeholder {
         3 | 29 => Some(value),
@@ -186,7 +187,7 @@ fn fraction(placeholder: usize, value: f32) -> Option<f32> {
     }
 }
 
-/// The English texts of one file, by key.
+/// Returns the English texts of one file, by key.
 pub(crate) fn texts(templates: &Path, file: &str) -> Result<HashMap<String, String>, String> {
     let path = templates.join(format!("../Localization/en/{file}.en"));
     let bytes = fs::read(&path).map_err(|e| unusable(&path, &e.to_string()))?;
@@ -248,13 +249,14 @@ fn rounded(value: f32, places: usize) -> String {
     format!("{:.places$}", without_minus_zero(value))
 }
 
-/// .NET prints a 32-bit number from its first seven digits: 0.35 is not 0.3499999.
+/// Returns the number that .NET prints for a 32-bit number, from its first seven digits: 0.35 and
+/// not 0.3499999.
 fn seven_digits(value: f32) -> f64 {
     format!("{value:.6e}").parse().unwrap_or_default()
 }
 
-/// To a whole number, halves away from 0. The first step takes off what the
-/// multiplication by a power of ten added.
+/// Rounds to a whole number, halves away from 0. The first step takes off what the multiplication
+/// by a power of ten added.
 fn half_away(value: f64) -> f64 {
     ((value * 1e6).round() / 1e6).round()
 }

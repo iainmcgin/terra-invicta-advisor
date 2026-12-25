@@ -16,11 +16,13 @@
 //! # `unknown`
 //!
 //! The server never knows more than the player. In the files, a `null` whose name is in the
-//! `unknown` list of its record is not known: hidden from the player, not ready, or failed to
-//! read. Any other `null` means that there is none, unless an older mod wrote the file:
-//! `older_files`, `older_mod` and `mod_version` cover that. For a map such as `resources`, a
-//! missing key is listed as `resources.Antimatter`. So whoever reads a field asks `unknown` first, and an answer
-//! never makes a 0 or "none" of what is not known. `docs/visibility.md` says what is exported when.
+//! `unknown` list of its record is not known: hidden from the player, not ready, or failed to read.
+//! Any other `null` means that there is none, unless an older mod wrote the file: `older_files`,
+//! `older_mod` and `mod_version` cover that. For a map such as `resources`, a missing key is listed
+//! as `resources.Antimatter`.
+//!
+//! So whoever reads a field asks `unknown` first, and an answer never makes a 0 or "none" of what
+//! is not known. `docs/visibility.md` says what is exported when.
 //!
 //! # The modules
 //!

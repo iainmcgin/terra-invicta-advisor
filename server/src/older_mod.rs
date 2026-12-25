@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::contract::{Nation, Research, Snapshot};
 use crate::mod_version;
 
-/// The fields that some of `nations` lack and do not explain in `unknown`.
+/// Returns the fields that some of `nations` lack and do not explain in `unknown`.
 pub(crate) fn missing_from_nations(nations: &[&Nation]) -> Vec<&'static str> {
     let points = "investment_points_month";
     let mut missing = Vec::new();
@@ -27,7 +27,7 @@ pub(crate) fn missing_from_nations(nations: &[&Nation]) -> Vec<&'static str> {
     missing
 }
 
-/// The same for the global techs and the player's projects.
+/// Returns the same for the global techs and the player's projects.
 pub(crate) fn missing_from_research(research: &Research) -> Vec<&'static str> {
     let (techs, projects) = (&research.techs, &research.my_projects);
     // A paused project has no weight.
@@ -61,7 +61,7 @@ pub(crate) fn missing_from_research(research: &Research) -> Vec<&'static str> {
         .collect()
 }
 
-/// `answer`, saying which fields are missing. Unchanged if none is.
+/// Adds to `answer` which fields are missing. Leaves it unchanged if none is.
 pub(crate) fn note(s: &Snapshot, mut answer: Value, missing: &[&str]) -> Value {
     if !missing.is_empty() {
         answer["not_known"] = json!({ "fields": missing });

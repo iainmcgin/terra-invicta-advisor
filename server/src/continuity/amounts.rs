@@ -1,5 +1,5 @@
-//! The present amounts that a condition names, such as "the Boost stock reaches 25". Whether it
-//! is met is left to the reader, since the wording can leave doubt.
+//! The present amounts that a condition names, such as "the Boost stock reaches 25". The reader
+//! judges whether it is met, because the wording can leave doubt.
 
 use crate::campaign::player;
 use crate::changes::mentions;
@@ -8,7 +8,7 @@ use crate::control_points;
 use crate::missions::known_stock;
 use crate::rounding::round1;
 
-/// As the game calls them, and as people write them.
+/// The resources as the game calls them, and as people write them.
 const RESOURCES: [(&str, &str); 10] = [
     ("Money", "money"),
     ("Influence", "influence"),
@@ -22,7 +22,8 @@ const RESOURCES: [(&str, &str); 10] = [
     ("Research", "research"),
 ];
 
-/// Those that stand with a number in one part of the sentence. `None`: there is none.
+/// Returns the amounts of the resources that stand with a number in one part of the sentence.
+/// `None` if there is none.
 pub(super) fn now(s: &Snapshot, revisit: &str) -> Option<String> {
     let me = player(s)?;
     let stock = known_stock(s);
@@ -82,9 +83,10 @@ pub(super) fn now(s: &Snapshot, revisit: &str) -> Option<String> {
     (!found.is_empty()).then(|| format!("yours: {}", found.join("; ")))
 }
 
-/// The parts of a condition, in small letters, that have a number which is not only a date. Not
-/// those on a nation or another faction, also if "and" or a comma goes on with it: the amounts
-/// here are the player's.
+/// Returns the parts of a condition, in lower case, that have a number other than a date.
+///
+/// The amounts here are the player's. So a part on a nation or another faction is left out, and
+/// also what "and" or a comma adds to it.
 fn parts(s: &Snapshot, text: &str) -> Vec<String> {
     let has_number = |part: &str| {
         let mut words = part.split_whitespace();

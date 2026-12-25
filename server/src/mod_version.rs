@@ -13,7 +13,8 @@ const NEEDED: [u64; 3] = [0, 1, 0];
 pub(crate) const OLDER: &str = "The installed mod is older than this server: update it and restart \
     the game. Until then, look up in the game what is missing or \"not known\" here.";
 
-/// `None` if the version is not numbers with dots between them.
+/// Returns whether `version` is older than `needed`, or `None` if it is not numbers with dots
+/// between them.
 fn is_older_than(version: &str, needed: &[u64]) -> Option<bool> {
     let parts = version.trim().split('.').map(|part| {
         // `parse` would also take "+2".
@@ -29,13 +30,13 @@ fn is_older_than(version: &str, needed: &[u64]) -> Option<bool> {
     Some(parts < needed)
 }
 
-/// What `mod_warning` says, if the mod is known to be older.
+/// Returns the text of `mod_warning`, if the mod is known to be older.
 pub(crate) fn warning(s: &Snapshot) -> Option<&'static str> {
     (is_older_than(&s.mod_version, &NEEDED) == Some(true)).then_some(OLDER)
 }
 
-/// Why fields have no value although `unknown` does not list them. `None` if
-/// `mod_warning` says it.
+/// Returns why fields have no value although `unknown` does not list them. `None` if `mod_warning`
+/// says it.
 pub(crate) fn why_missing(s: &Snapshot) -> Option<&'static str> {
     match is_older_than(&s.mod_version, &NEEDED) {
         Some(true) => None,
@@ -49,7 +50,7 @@ pub(crate) fn why_missing(s: &Snapshot) -> Option<&'static str> {
     }
 }
 
-/// Stands for a whole section that the file lacks.
+/// Returns the text that stands for a whole section that the file lacks.
 pub(crate) fn section_not_known(s: &Snapshot) -> String {
     match why_missing(s) {
         Some(why) => format!("Not known. {why}"),

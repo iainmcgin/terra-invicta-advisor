@@ -8,7 +8,7 @@ use chrono::NaiveDate;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Fate {
     Kept,
-    /// On the day of a load, before it: perhaps after the save.
+    /// It was written on the day of a load, before it, and so perhaps after the save.
     Doubtful,
     Gone,
 }
@@ -18,14 +18,14 @@ pub(super) enum Fate {
 pub(super) struct Timeline(Vec<(String, Option<NaiveDate>)>);
 
 impl Timeline {
-    /// From here on, `session` writes.
+    /// Starts `session`, if it is not the last one already.
     pub fn enter(&mut self, session: &str) {
         if self.0.last().is_none_or(|(last, _)| last != session) {
             self.0.push((session.to_string(), None));
         }
     }
 
-    /// `session` left nothing of the others after `last`.
+    /// Notes that a load at the start of `session` ended what the others wrote after `last`.
     pub fn cut(&mut self, session: &str, last: NaiveDate) {
         self.enter(session);
         if let Some((_, cut)) = self.0.last_mut() {
@@ -35,7 +35,7 @@ impl Timeline {
 
     pub fn fate(&self, session: &str, date: NaiveDate) -> Fate {
         let known = self.0.iter().rposition(|(name, _)| name == session);
-        // One that no history knows ended before the last load at the latest.
+        // A session that is not known here ended before the last load at the latest.
         let after = known.map_or(self.0.len().saturating_sub(1), |i| i + 1);
         let cuts = self.0[after..].iter().filter_map(|(_, cut)| *cut);
         match cuts.min() {

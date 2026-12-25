@@ -53,14 +53,31 @@ namespace TerraInvictaAdvisor.Core
             double size = Math.Abs(value);
             if (size >= 1000)
             {
-                double unit = size >= 1e12 ? 1e12 : size >= 1e9 ? 1e9 : size >= 1e6 ? 1e6 : 1e3;
+                double unit = UnitOf(size);
                 return Math.Round(Math.Round(value / unit, 1, MidpointRounding.AwayFromZero) * unit);
             }
             if (!small) return Math.Truncate(value * 10) / 10;
+            return Math.Round(value, PlacesOf(size), MidpointRounding.AwayFromZero);
+        }
 
-            int places = size >= 1 ? 1 : size > 0.1 ? 2 : size > 0.01 ? 3 : size >= 0.001 ? 4 : 6;
-            while (places >= 6 && places < 15 && size > 0 && size < Math.Pow(10, -places)) places += 3;
-            return Math.Round(value, places, MidpointRounding.AwayFromZero);
+        // Of TIUtilities.FormatBigNumber: a thousand, a million, a billion or a trillion.
+        private static double UnitOf(double size)
+        {
+            if (size >= 1e12) return 1e12;
+            if (size >= 1e9) return 1e9;
+            return size >= 1e6 ? 1e6 : 1e3;
+        }
+
+        // Of TIUtilities.FormatSmallNumber. 6, 9, 12 or 15 stand for whole millionths, billionths and so on.
+        private static int PlacesOf(double size)
+        {
+            if (size >= 1) return 1;
+            if (size > 0.1) return 2;
+            if (size > 0.01) return 3;
+            if (size >= 0.001) return 4;
+            int places = 6;
+            while (places < 15 && size > 0 && size < Math.Pow(10, -places)) places += 3;
+            return places;
         }
 
         // A site's lowest and highest output before a survey, as BaseSiteListItemController.SetListItem

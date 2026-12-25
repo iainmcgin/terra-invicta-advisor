@@ -14,13 +14,13 @@ namespace TerraInvictaAdvisor
     // does something that changes them.
     internal static class OddsSource
     {
-        // Calls to GetSuccessChance in one sweep. Chosen, as a bound for a late campaign: a sweep early in one
-        // took 10,872.
+        // The most calls to GetSuccessChance in one sweep. Chosen, not measured, to leave room for a late campaign:
+        // a sweep early in one took 10,872.
         public const int Cap = 20000;
 
         private sealed class Offer
         {
-            public int Pair; // In OddsResults.
+            public int Pair; // The index in OddsResults.
             public TICouncilorState Councilor;
             public TIMissionTemplate Mission;
             public TIGameState[] Targets;
@@ -105,12 +105,7 @@ namespace TerraInvictaAdvisor
                 if (!mission.CanAfford(councilor.faction, councilor)) return null;
                 if (IsVictoryMission(mission))
                 {
-                    doc.SkippedMissions.Add(new SkippedMission
-                    {
-                        Councilor = who,
-                        Mission = mission.dataName,
-                        MissionName = JsonText.Clean(mission.displayName),
-                    });
+                    doc.SkippedMissions.Add(SkippedBy(who, mission));
                     return null;
                 }
 
@@ -118,29 +113,14 @@ namespace TerraInvictaAdvisor
                     new List<TIGameState>(mission.GetValidTargets(councilor)).ToArray(), t => t is TICouncilorState);
                 if (targets.Length == 0) return null;
 
-                bool hasCost = mission.cost != null && mission.cost.MeetsCondition(councilor);
-                double? above;
-                double?[] stepSpends = StepSpendsOf(mission, councilor, hasCost, noteFailure, out above);
-                double?[] spends = SpendsOf(mission, councilor, hasCost, stepSpends, noteFailure);
-                var offered = new OddsMission
-                {
-                    Councilor = who,
-                    Mission = mission.dataName,
-                    MissionName = JsonText.Clean(mission.displayName),
-                    Certain = !mission.ContestedMission,
-                    Resource = hasCost ? mission.cost.resourceType.ToString() : null,
-                    Spends = spends,
-                    StepSpends = stepSpends,
-                    SpendAboveStock = above,
-                };
-                int pair = results.Add(offered, targets.Length);
+                OddsMission offered = Offered(who, councilor, mission, noteFailure);
                 return new Offer
                 {
-                    Pair = pair,
+                    Pair = results.Add(offered, targets.Length),
                     Councilor = councilor,
                     Mission = mission,
                     Targets = targets,
-                    Spends = spends,
+                    Spends = offered.Spends,
                 };
             }
             catch (Exception e)
@@ -149,6 +129,36 @@ namespace TerraInvictaAdvisor
                 noteFailure(e);
                 return null;
             }
+        }
+
+        private static SkippedMission SkippedBy(Ref who, TIMissionTemplate mission)
+        {
+            return new SkippedMission
+            {
+                Councilor = who,
+                Mission = mission.dataName,
+                MissionName = JsonText.Clean(mission.displayName),
+            };
+        }
+
+        // The mission with what it can cost the councilor.
+        private static OddsMission Offered(Ref who, TICouncilorState councilor, TIMissionTemplate mission, Action<Exception> noteFailure)
+        {
+            bool hasCost = mission.cost != null && mission.cost.MeetsCondition(councilor);
+            double? above;
+            double?[] stepSpends = StepSpendsOf(mission, councilor, hasCost, noteFailure, out above);
+            double?[] spends = SpendsOf(mission, councilor, hasCost, stepSpends, noteFailure);
+            return new OddsMission
+            {
+                Councilor = who,
+                Mission = mission.dataName,
+                MissionName = JsonText.Clean(mission.displayName),
+                Certain = !mission.ContestedMission,
+                Resource = hasCost ? mission.cost.resourceType.ToString() : null,
+                Spends = spends,
+                StepSpends = stepSpends,
+                SpendAboveStock = above,
+            };
         }
 
         // TIMissionCondition_VictoryCondition can value fleets by simulated combat, which draws
@@ -210,7 +220,7 @@ namespace TerraInvictaAdvisor
             return mission.resolutionMethod.GetSuccessChance(mission, councilor, target, spend, false);
         }
 
-        // Its cut. The digits that this removes depend on hidden attributes of the target.
+        // The cut of GetSuccessChanceString. The digits that it removes depend on hidden attributes of the target.
         private static double ChanceShown(double chance)
         {
             return ScreenValues.Hundredths(Utilities.VariableTruncate((float)chance, 2));

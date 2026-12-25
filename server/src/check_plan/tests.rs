@@ -1,3 +1,4 @@
+use super::launches::OUTPOST_NOTE;
 use super::*;
 
 const SNAPSHOT: &str = include_str!("../../../contract/samples/snapshot.json");
@@ -940,7 +941,7 @@ fn a_second_adviser_or_campaign_is_a_note_and_no_problem() {
     }
 }
 
-/// The snapshot shows no spend, so a new one on the same target is not seen: the stock can be
+/// The snapshot lacks the spend, so a new one on the same target stays unseen: the stock can be
 /// from before it.
 #[test]
 fn a_chosen_spend_that_must_pay_for_the_plan_is_not_checked() {

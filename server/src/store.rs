@@ -20,8 +20,8 @@ use crate::older_files;
 /// the game runs. It writes the other files less often, so their age says less.
 pub const STALE_AFTER_SECONDS: u64 = 30;
 
-/// How far in the future a file may be dated before its age means nothing. The
-/// server's clock can differ a little from Windows'.
+/// How far a file's date can be ahead of this computer's clock before its age has no meaning. That
+/// clock can differ a little from the one of Windows.
 const CLOCK_SLACK: Duration = Duration::from_secs(60);
 
 /// Completes "The snapshot is ..." or "The odds file is ...".
@@ -31,11 +31,11 @@ pub const DATED_IN_THE_FUTURE: &str = "dated more than a minute in the future: t
 /// The only `format_version` this server reads.
 const FORMAT_VERSION: i64 = 1;
 
-/// Far more than the mod writes: 2 MB in a long campaign.
+/// The most bytes that are read: far more than the 2 MB that the mod writes in a long campaign.
 const MOST_BYTES: u64 = 64 << 20;
 
-/// The mod replaces the files while the server may be reading them, and on
-/// Windows that can briefly make one missing, locked or incomplete.
+/// How long to wait before the second read. The mod can replace a file while the server reads it,
+/// and on Windows that can briefly make the file missing, locked or incomplete.
 const RETRY_DELAY: Duration = Duration::from_millis(50);
 
 static SNAPSHOT_SCHEMA: LazyLock<Validator> =
@@ -66,8 +66,8 @@ pub struct Store {
 pub struct Loaded<T> {
     pub value: T,
     pub age_seconds: u64,
-    /// The file is dated more than a minute ahead of this computer's clock, so `age_seconds`
-    /// is 0 and says nothing.
+    /// Whether the file is dated more than a minute ahead of this computer's clock. `age_seconds`
+    /// is then 0 and has no meaning.
     pub clocks_disagree: bool,
 }
 
@@ -117,7 +117,8 @@ pub enum StoreError {
 pub type Stamp = (SystemTime, u64);
 
 impl Store {
-    /// Changes when the mod writes a new snapshot. Much cheaper than reading it.
+    /// Returns a stamp that changes when the mod writes a new snapshot. It is much cheaper than
+    /// reading the file.
     pub fn stamp(&self) -> Option<Stamp> {
         self.stamp_of("snapshot.dat")
     }
@@ -153,7 +154,7 @@ impl Store {
     }
 
     /// Reads `log.dat`, like [`Store::snapshot`]. The mod writes it only when something in it
-    /// changed, so its age says nothing.
+    /// changed, so its age is no sign of a problem.
     pub fn log(&self) -> Result<Loaded<Log>, StoreError> {
         self.load("log.dat", &LOG_SCHEMA, thread::sleep)
     }
@@ -211,8 +212,8 @@ impl Store {
     }
 }
 
-/// The parsed file, its age and whether it is dated too far in the future, all
-/// from one open handle so that they describe the same version of it.
+/// Returns the parsed file, its age and whether its date is too far ahead. All come from one open
+/// handle, so that they describe the same version of it.
 fn read(path: &Path) -> Result<(Value, u64, bool), StoreError> {
     let unreadable = |reason: String| StoreError::Unreadable {
         path: path.to_path_buf(),
@@ -235,21 +236,21 @@ fn read(path: &Path) -> Result<(Value, u64, bool), StoreError> {
         )));
     }
     let mut bytes = Vec::new();
-    // It can grow while it is read.
+    // The file can grow while it is read.
     file.take(MOST_BYTES)
         .read_to_end(&mut bytes)
         .map_err(io_error)?;
     let json = serde_json::from_slice(&bytes)
         .map_err(|error| unreadable(format!("it is not complete JSON ({error})")))?;
 
-    // A time in the future is age zero.
+    // A date ahead of the clock gives an age of zero.
     let age = SystemTime::now().duration_since(modified);
     let clocks_disagree = age.as_ref().is_err_and(|e| e.duration() > CLOCK_SLACK);
     Ok((json, age.unwrap_or_default().as_secs(), clocks_disagree))
 }
 
-/// A JSON pointer to the field that failed. For a missing or unexpected field,
-/// jsonschema points at the object that should or should not hold it.
+/// Returns a JSON pointer to the field that failed. For a missing or unexpected field, jsonschema
+/// points at the object around it.
 fn failing_field(error: &ValidationError) -> String {
     let object = error.instance_path().to_string();
     match error.kind() {
@@ -264,8 +265,8 @@ fn failing_field(error: &ValidationError) -> String {
     }
 }
 
-/// The JSON pointer for a path that serde stopped at, written as
-/// `failing_field` writes the schema's.
+/// Returns the JSON pointer for a path that serde stopped at, written as [`failing_field`] writes
+/// the schema's.
 fn pointer(path: &serde_path_to_error::Path) -> String {
     let pointer: String = path
         .iter()

@@ -337,7 +337,8 @@ fn wrong_arguments_say_what_is_right() {
     }
 }
 
-/// 3 a month in December, and 0.6 since: the average says nothing about now.
+/// The income was 3 a month in December, and 0.6 since then. The average of the two would be wrong
+/// for the present.
 #[test]
 fn boost_a_month_is_that_of_the_last_weeks() {
     let mut world = World::new();

@@ -1,3 +1,7 @@
+use serde_json::json;
+
+use super::report::MOST_CHARACTERS;
+use super::request::EXAMPLE;
 use super::solve::tests::Random;
 use super::*;
 use crate::odds::evaluate_mission;

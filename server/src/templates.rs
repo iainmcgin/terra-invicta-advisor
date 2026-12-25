@@ -1,8 +1,8 @@
 //! Looks up one record in the game's rules files, without revealing content the
 //! game still keeps secret from the player.
 //!
-//! A name that matches only secret records gets the same answer as a name that
-//! matches nothing. A shown record has only the fields listed here, and its
+//! A name that matches only secret records gets the same answer as a made-up
+//! name. A shown record has only the fields listed here, and its
 //! references to secret records are replaced.
 
 use std::collections::{HashMap, HashSet};
@@ -167,9 +167,8 @@ const NESTED_FIELDS: [&str; 20] = [
 ];
 
 /// The class names (`$type`) shown, without their `TIMission` prefix: those the
-/// ordinary missions use, except for six that tell of an alien nation,
-/// xenoforming, pherocytes, captured aliens or the aliens' removal. An object of
-/// any other class is dropped.
+/// ordinary missions use. Six are left out because their names give away
+/// something from late in the game. An object of any class not listed here is dropped.
 const SHOWN_CLASSES: [&str; 86] = [
     "Cost_Bonus",
     "Cost_Flat",
@@ -259,11 +258,11 @@ const SHOWN_CLASSES: [&str; 86] = [
     "Target_SpaceFacility",
 ];
 
-/// Resources the game shows only once the player has met them. The snapshot lists
+/// Resources that the game shows only after the player has met them. The snapshot lists
 /// the player's stock of one exactly when the game shows it.
 const GATED_RESOURCES: [&str; 2] = ["Antimatter", "Exotics"];
 
-/// `dataName`s of the missions that human councilors ordinarily use. A list, so
+/// The `dataName` of each mission that human councilors ordinarily use. A list, so
 /// that a mission added by a game update stays hidden until someone decides.
 /// The alien and victory missions are left out because their names and rules give
 /// away the plot. In the game's file, none of these requires an alien councilor
@@ -320,9 +319,9 @@ impl Templates {
     ///
     /// # Errors
     ///
-    /// Returns a text for the advisor if no record that the player may see has the name,
-    /// if more than one has it, or if a file of the game cannot be read. A project, hab
-    /// module or trait also needs `s`: the campaign decides which ones the game shows.
+    /// Returns a text for the advisor if a file of the game cannot be read, or if the name does
+    /// not match exactly one record that the player may see. A project, hab module or trait also
+    /// needs `s`, because the game shows them according to the campaign.
     pub fn lookup(
         &self,
         t: TemplateType,
@@ -423,11 +422,12 @@ impl Templates {
         Ok(records)
     }
 
-    /// The texts whose keys start with `prefix`, by the rest of the key, from the game's English text. Other languages
-    /// are not supported. Empty if the file is missing: `friendlyName` then stands in.
+    /// The texts whose keys start with `prefix`, by the rest of the key, from the game's English
+    /// text. Other languages are not supported. Empty if the file is missing: `friendlyName` then
+    /// stands in.
     ///
     /// A line is `TITechTemplate.displayName.OpenSky=Clear Skies`. Names for one
-    /// starting scenario have a suffix (`OpenSky.Modern`) and so match no record.
+    /// starting scenario have a suffix (`OpenSky.Modern`), so they never match a record.
     fn on_screen_texts(&self, file: &str, prefix: &str) -> HashMap<String, String> {
         let folder = self.dir.join("../Localization/en");
         let bytes = fs::read(folder.join(format!("{file}.en"))).unwrap_or_default();
@@ -460,7 +460,7 @@ pub(crate) fn text<'a>(record: &'a Record, field: &str) -> &'a str {
 pub(crate) struct View<'a> {
     records: &'a [(TemplateType, Record)],
     snapshot: Option<&'a Snapshot>,
-    /// `dataName`s of the shown projects, all of them in the project file.
+    /// The `dataName` of each shown project that the project file has.
     projects: HashSet<&'a str>,
     /// Lower-case on-screen names of the missions that councilors have.
     councilor_missions: HashSet<String>,

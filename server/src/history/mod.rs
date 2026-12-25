@@ -37,12 +37,14 @@ use timeline::{Fate, Timeline};
 pub(crate) use journal::{Content, Record};
 pub(crate) use record::State;
 
-/// The mod writes every few seconds, and a game day takes longer than this at most speeds.
+/// How often the snapshot is checked. The mod writes every few seconds, and a game day takes longer
+/// than this at most speeds.
 const CHECK_EVERY: Duration = Duration::from_secs(30);
-/// What a mission costs is on the screen only until the phase ends, and what another faction offers
-/// only while the trade window is open.
+/// How often the screen is checked. It shows what a mission costs only until the phase ends, and
+/// what another faction offers only while the trade window is open.
 const CHECK_THE_SCREEN_EVERY: Duration = Duration::from_secs(5);
-/// The player tries an amount in a second or two, and each try has an answer.
+/// How often the screen is checked while a trade window is open. The player tries an amount in a
+/// second or two, and each try has an answer.
 const CHECK_A_TRADE_EVERY: Duration = Duration::from_secs(1);
 
 const LOG_OF_THE_MOD: &str = "log.dat";
@@ -83,14 +85,14 @@ struct Inner {
     moment: Option<(String, NaiveDate, bool)>,
     /// Why the last attempt did not work.
     problem: Option<String>,
-    /// Notes of other sessions after this date are not shown. Only while they could not be set
-    /// aside in the file.
+    /// The date after which notes of other sessions are not shown. It is set only while they could
+    /// not be set aside in the file.
     notes_until: Option<NaiveDate>,
-    /// Where the notes of a session are, found by the ID of its campaign, while a list that
-    /// could not be read keeps the history from being used.
+    /// The folder with the notes of a session, found by the ID of its campaign. It is used while a
+    /// list that could not be read keeps the history from being used.
     notes_in: Option<(String, Campaign)>,
     stopped: bool,
-    /// For a test: looking at the screen panics.
+    /// Makes a look at the screen panic, for a test.
     #[cfg(test)]
     panics: bool,
 }
@@ -98,7 +100,7 @@ struct Inner {
 struct OnScreen {
     session: String,
     date: NaiveDate,
-    /// The player can no longer change the missions.
+    /// Whether the player can no longer change the missions.
     confirmed: bool,
     assigned: Vec<crate::contract::AssignedMission>,
 }
@@ -116,13 +118,13 @@ impl Past<'_> {
         walked.map_err(|error| format!("The history could not be read: {error}."))
     }
 
-    /// The lines of the game's logs that no record has yet.
+    /// Returns the lines of the game's logs that no record has yet.
     pub fn new_log_entries(&self, s: &Snapshot) -> Vec<serde_json::Value> {
         let log = serde_json::to_value(s).map(|s| record::log(&s));
         self.journal.new_log_entries(&log.unwrap_or_default())
     }
 
-    /// What to say about older histories, as long as this one is new.
+    /// Returns what to say about older histories, as long as this one is new.
     pub fn about_the_start(&self) -> Option<String> {
         let date = self.journal.started_beside_others()?;
         Some(format!(
@@ -131,7 +133,8 @@ impl Past<'_> {
         ))
     }
 
-    /// What to say if records since `from` are compared, the first of them made in `session`.
+    /// Returns what to say if records since `from` are compared, the first of them made in
+    /// `session`.
     pub fn about_loads(&self, from: NaiveDate, session: &str) -> Option<String> {
         if self.journal.loads_since(session)? {
             return Some(format!(
@@ -159,7 +162,7 @@ impl Past<'_> {
 }
 
 impl History {
-    /// `root` is the state folder. Nothing is ever written inside `keep_out`.
+    /// Opens the history in the state folder `root`. The server never writes inside `keep_out`.
     ///
     /// Never fails: without a folder that can be used, nothing is kept, and the answers say why.
     pub fn new(root: Option<&Path>, keep_out: &[PathBuf]) -> Self {
@@ -205,12 +208,13 @@ impl History {
         })
     }
 
-    /// Records the present if something is due. Cheap if the snapshot is the same.
+    /// Records the present if something is due. It costs little if the snapshot is the same.
     pub fn observe(&self, store: &Store) {
         self.guarded(|inner| inner.observe(store));
     }
 
-    /// A panic is told as a problem. It must end neither a call nor the thread that watches.
+    /// Runs `act`, and notes a panic as a problem. A panic must end neither a call nor the thread
+    /// that watches.
     fn guarded<R: Default>(&self, act: impl FnOnce(&mut Inner) -> R) -> R {
         let mut inner = self.lock();
         let done = panic::catch_unwind(AssertUnwindSafe(|| act(&mut inner)));
@@ -223,7 +227,7 @@ impl History {
         })
     }
 
-    /// Whether the screen has something to record, and whether a trade window is open.
+    /// Returns whether the screen has something to record, and whether a trade window is open.
     fn look_at_the_screen(&self, store: &Store) -> (bool, bool) {
         self.guarded(|inner| {
             inner.look_at_the_screen(store);
@@ -259,13 +263,13 @@ impl History {
         });
     }
 
-    /// Waits for a record that is being written. None is written after this.
+    /// Stops recording, and waits for a record that is being written.
     pub fn stop(&self) {
         self.lock().stopped = true;
     }
 
-    /// Calls `read` with the history of the campaign of `s`, or why there is none. The
-    /// second argument is what the reader must know if it is not kept now.
+    /// Calls `read` with the history of the campaign of `s`, or with the reason why there is none.
+    /// The second argument is what the reader must know if the history is not kept.
     pub(crate) fn read<R>(
         &self,
         s: &Snapshot,
@@ -297,22 +301,22 @@ impl History {
         read(past, problem)
     }
 
-    /// What happened, from all that was kept and what the files have now.
+    /// Returns what happened, from all that was kept and from the present files.
     pub(crate) fn chronicle(&self, store: &Store, s: &Snapshot) -> Chronicle {
         self.lock().chronicle(store, s)
     }
 
-    /// The orgs of other factions that are remembered, with what the screens show now.
+    /// Returns the orgs of other factions that are remembered, with what the screens show.
     pub(crate) fn orgs(&self, s: &Snapshot, screen: Option<&Screen>) -> Sightings {
         self.lock().sightings(s, screen)
     }
 
-    /// What other factions answered in the trade window.
+    /// Returns what other factions answered in the trade window.
     pub(crate) fn answers(&self, s: &Snapshot) -> Answers {
         self.lock().answers(s)
     }
 
-    /// The notes of the campaign of `s`.
+    /// Returns the notes of the campaign of `s`.
     pub(crate) fn notes(&self, s: &Snapshot) -> Result<Notes, String> {
         let inner = self.lock();
         let (folder, campaign) = inner.campaign_of(s)?;
@@ -343,7 +347,7 @@ impl History {
     }
 }
 
-/// Those of all kinds, from their two files.
+/// Reads the notes of all kinds from their two files.
 fn read_notes(folder: &Folder, campaign: Campaign) -> Result<Notes, String> {
     let read = |name: &str| {
         let read = folder.read_from(campaign, name, 0, notes::MOST_BYTES);
@@ -359,7 +363,7 @@ fn read_notes(folder: &Folder, campaign: Campaign) -> Result<Notes, String> {
     Ok(read(NOTES)?.with_plans(read(PLANS)))
 }
 
-/// Each file only if something in it is different from `before`.
+/// Writes the notes. A file is written only if something in it is different from `before`.
 fn write_notes(
     folder: &Folder,
     campaign: Campaign,
@@ -565,7 +569,7 @@ impl Inner {
         }
     }
 
-    /// Adds to the book what the files have and it does not.
+    /// Adds to the book what the files have and the book lacks.
     fn tell(&mut self, folder: &Folder, store: &Store) -> io::Result<()> {
         let s = store.snapshot().map_err(io::Error::other)?.value;
         let Some(campaign) = self.journal_of(&s).map(|journal| journal.campaign) else {
@@ -612,7 +616,7 @@ impl Inner {
         {
             let last = book.last_seen(timeline);
             let changes = last.map(|last| standing.since(&last.standing));
-            // Also what came or went is kept, so that the next change of it is seen.
+            // What came or went is kept too, so that the next change of it is seen.
             if last.is_none_or(|last| last.standing != standing) {
                 lines.push(Line::Seen(Seen {
                     session: s.session.clone(),
@@ -626,7 +630,7 @@ impl Inner {
         lines
     }
 
-    /// The missions of the last phase, once it is over.
+    /// Returns the missions of the last phase, once it is over.
     fn phase_due(
         &self,
         book: &Book,
@@ -679,12 +683,12 @@ impl Inner {
                 .unwrap_or_else(|_| Book::empty(journal.campaign)),
             _ => Book::empty(Campaign::default()),
         };
-        // Also what could not be written.
+        // This adds also what could not be written.
         let due = book.due(timeline, &present, s.game_date);
         due.into_iter().for_each(|line| book.take(line));
         let mut chronicle = book.read(journal, timeline);
         if s.mission_phase_active {
-            // The time stands still in it, and its line in the log may not be there yet.
+            // Time stands still in a phase, and the line for it may not be in the log yet.
             chronicle.phase_days.insert(s.game_date);
         }
         chronicle.damaged |= journal.is_some_and(|journal| journal.damaged > 0);
@@ -710,8 +714,8 @@ impl Inner {
             return;
         }
         if let Some(unread) = unread(s) {
-            // Nothing is decided from it either: without a list, it can look like another
-            // campaign or an older save. `seen` stays, so that the next file is looked at.
+            // A file without a list can look like another campaign or an older save, so nothing is
+            // decided from it. `seen` stays, so that the next file is looked at.
             self.problem = Some(unread);
             if let Ok(now) = now(s) {
                 self.find_notes(folder, &now);
@@ -725,7 +729,7 @@ impl Inner {
         let kept = folder.lock().and_then(|_lock| self.keep(folder, store));
         if kept.is_err() {
             self.journal = None;
-            // What is there can still be read, but not what is from a future that was given up.
+            // The history can still be read, but not what is from a future that was given up.
             let read = now(s).and_then(|now| self.find(folder, &now).map(|_| now));
             if let (Ok(now), Some(journal)) = (read, &mut self.journal) {
                 let from = journal.abandoned_from(folder, &now);
@@ -749,8 +753,8 @@ impl Inner {
         }
     }
 
-    /// Finds the notes by the ID of the campaign alone. It needs no list, and the notes need
-    /// only the date of the load.
+    /// Finds the notes by the ID of the campaign alone. That works without the lists, and the notes
+    /// depend only on the date of the load.
     fn find_notes(&mut self, folder: &Folder, now: &Now) {
         let is_known = |session: Option<&String>| session == Some(&now.session);
         let journal = self.journal.as_ref();
@@ -770,10 +774,11 @@ impl Inner {
         }
     }
 
-    /// Only with the lock.
+    /// Records what is due. Call it only with the lock.
     fn keep(&mut self, folder: &Folder, store: &Store) -> io::Result<()> {
-        // Again, now that nobody else writes. One that was read before could be older than
-        // the last record of another server, and would look like a future that was given up.
+        // The snapshot is read again, because nobody else writes now. One that was read before
+        // could be older than the last record of another server, and would look like a future that
+        // was given up.
         let loaded = store.snapshot().map_err(io::Error::other)?;
         if let Some(unread) = unread(&loaded.value) {
             return Err(io::Error::other(unread));
@@ -798,7 +803,7 @@ impl Inner {
         if !is_new && journal.last_session.as_ref() != Some(&now.session) {
             let from = journal.abandoned_from(folder, &now)?;
             let last = last_of_notes(from, &now);
-            // First, so that a server that is killed in between does it again.
+            // This comes first, so that a server that is killed in between does it again.
             if let Ok(before) = read_notes(folder, journal.campaign) {
                 let mut notes = before.clone();
                 if notes.set_aside_after(last, &now.session) {
@@ -820,7 +825,7 @@ impl Inner {
         journal.append(folder, &lines)
     }
 
-    /// Finds the history of the campaign that is loaded. Whether there is one.
+    /// Finds the history of the campaign that is loaded, and returns whether there is one.
     fn find(&mut self, folder: &Folder, now: &Now) -> io::Result<bool> {
         if let Some(journal) = &mut self.journal {
             journal.refresh(folder)?;
@@ -859,7 +864,7 @@ impl Inner {
             }
         }
         if let (None, Some((campaign, why))) = (found, unreadable) {
-            // It can be the one. A second history would hide it, with its notes.
+            // That history can be the right one. A second history would hide it, with its notes.
             return Err(io::Error::other(format!(
                 "a history in {} cannot be read: {why}. If it is not needed, move that folder away",
                 folder.path(campaign).display()
@@ -870,27 +875,27 @@ impl Inner {
     }
 }
 
-/// What to say if the file lacks a list that the history is made of.
+/// Returns what to say if the file lacks a list that the history is made of.
 fn unread(s: &Snapshot) -> Option<String> {
     let snapshot = serde_json::to_value(s).ok()?;
     let lists = record::unread_lists(&snapshot);
     (!lists.is_empty()).then(|| format!("the mod could not read: {}", lists.join(", ")))
 }
 
-/// The last day from which notes of other sessions stay. After a load, those of the same day
-/// do: the player may have saved, closed the game and come back.
+/// Returns the last day from which notes of other sessions stay. After a load, those of the same
+/// day do: the player may have saved, closed the game and come back.
 fn last_of_notes(abandoned_from: Option<NaiveDate>, now: &Now) -> NaiveDate {
     let before = abandoned_from.and_then(|from| from.pred_opt());
     before.map_or(now.loaded, |before| before.min(now.loaded))
 }
 
-/// Whether there is a file of notes, readable or not.
+/// Returns whether there is a file of notes, readable or not.
 fn has_notes(folder: &Folder, campaign: Campaign) -> bool {
     let notes = folder.read_from(campaign, NOTES, 0, notes::MOST_BYTES);
     !notes.is_ok_and(|(_, length)| length == 0)
 }
 
-/// A folder in which nothing was ever recorded, and how many others there are.
+/// Returns a folder in which nothing was ever recorded, and how many others there are.
 fn unused_and_older(folder: &Folder) -> io::Result<(Option<Campaign>, usize)> {
     let campaigns = folder.campaigns()?;
     let is_unused = |campaign: Campaign| {

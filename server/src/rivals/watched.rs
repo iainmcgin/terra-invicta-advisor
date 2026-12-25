@@ -9,11 +9,12 @@ use super::{DAYS_PER_MONTH, mission_control_of};
 use crate::changes::{owner, pairs, section, text};
 use crate::history::{Content, Past, State};
 
-/// Stocks are rounded to 0.1, and a day of income can hide in a fall.
+/// The least fall of a stock that counts. Stocks are rounded to 0.1, and a day of income can hide
+/// in a fall.
 const LEAST_FALL: f64 = 0.5;
 
-/// Days of rises that a measured income needs, and how far back they are looked for. An
-/// income changes with each nation gained or lost, so an older one says little about now.
+/// The days of rises that a measured income needs, and how far back they are looked for. An income
+/// changes with each nation gained or lost, so an older one is little evidence for the present.
 const LEAST_DAYS: i64 = 7;
 const INCOME_DAYS: i64 = 30;
 
@@ -21,7 +22,7 @@ const INCOME_DAYS: i64 = 30;
 pub(super) struct Taken {
     pub nation: String,
     pub executive: bool,
-    /// "nobody" if it had no owner.
+    /// The owner before, or "nobody".
     pub from: String,
     pub to: String,
 }
@@ -55,7 +56,7 @@ pub(super) struct Watched {
     pub from: Option<NaiveDate>,
     /// The first record that is compared here.
     pub compared_from: Option<NaiveDate>,
-    /// What to say of saves that were loaded since then.
+    /// What to tell about saves that were loaded since then.
     pub about_loads: Option<String>,
     rows: Vec<(NaiveDate, State)>,
     pub taken: Vec<Taken>,
@@ -67,7 +68,7 @@ pub(super) struct Watched {
 }
 
 impl Watched {
-    /// The history since `from`, with the present as its last record.
+    /// Reads the history since `from`, with the present as its last record.
     pub fn of(
         past: &Past,
         from: NaiveDate,
@@ -102,7 +103,7 @@ impl Watched {
         }
         let from = watched.compared_from;
         watched.about_loads = from.and_then(|from| past.about_loads(from, &session));
-        // The present is often later on the day of the last row.
+        // The present is often from later on the day of the last row.
         watched.rows.push((today, stocks.clone()));
         Ok(watched)
     }
@@ -150,7 +151,7 @@ impl Watched {
         (gained, lost)
     }
 
-    /// Each pair of days in a row on which this stock was visible, with both values.
+    /// Returns each pair of days in a row on which this stock was visible, with both values.
     pub fn steps<'a>(
         &'a self,
         name: &'a str,
@@ -165,8 +166,8 @@ impl Watched {
         })
     }
 
-    /// Boost a month in the last weeks before `day`, from the times without a launch, and from
-    /// when that is.
+    /// Returns the Boost a month in the last weeks before `day`, from the times without a launch,
+    /// and from when that is.
     pub fn boost_month(&self, name: &str, day: NaiveDate) -> Option<(f64, String)> {
         let rises: Vec<_> = self
             .steps(name, "Boost")
@@ -190,7 +191,7 @@ impl Watched {
         Some((month, basis))
     }
 
-    /// The falls of a stock. To one of Boost, the income of those days is added.
+    /// Returns the falls of a stock. To a fall of Boost, the income of those days is added.
     pub fn falls(&self, name: &str, field: &str) -> Vec<Fall> {
         let falls = self.steps(name, field).filter_map(|(after, a, by, b)| {
             #[expect(clippy::cast_precision_loss, reason = "days of one campaign")]
@@ -209,7 +210,7 @@ impl Watched {
         falls.collect()
     }
 
-    /// Bases that came with a fall in Boost and 2 more mission control in use.
+    /// Returns the bases that came with a fall in Boost and 2 more mission control in use.
     pub fn paid(&self, name: &str) -> Vec<Paid> {
         let falls = self.falls(name, "Boost");
         let mut paid = Vec::new();
@@ -245,7 +246,7 @@ impl Watched {
         paid
     }
 
-    /// The last price of a base that a faction of `which` paid.
+    /// Returns the last price of a base that a faction of `which` paid.
     pub fn last_paid(&self, which: impl Fn(&str) -> bool) -> Option<(NaiveDate, f64)> {
         let mut factions: Vec<&str> = self.founded.iter().map(|b| b.faction.as_str()).collect();
         factions.sort_unstable();
@@ -258,7 +259,7 @@ impl Watched {
             .map(|paid| (paid.by, paid.boost))
     }
 
-    /// The last stocks that were visible, and when.
+    /// Returns the last stocks that were visible, and when.
     pub fn last_stocks(&self, name: &str) -> Option<(NaiveDate, &Map<String, Value>)> {
         self.rows.iter().rev().find_map(|(date, row)| {
             let stocks = row.get(name)?.as_object()?;
@@ -266,7 +267,7 @@ impl Watched {
         })
     }
 
-    /// How often a faction took points from each other one.
+    /// Returns how often a faction took points from each other one.
     pub fn taken_from(&self, name: &str) -> BTreeMap<&str, usize> {
         let mut count = BTreeMap::new();
         for taken in self.taken.iter().filter(|taken| taken.to == name) {
@@ -275,7 +276,7 @@ impl Watched {
         count
     }
 
-    /// Whether this resource was visible and 0 all the time, over at least `days`.
+    /// Returns whether this resource was visible and 0 all the time, over at least `days`.
     pub fn stayed_at_zero(&self, name: &str, field: &str, days: i64) -> bool {
         let mut values = self.rows.iter().map(|(date, row)| {
             let value = row.get(name).and_then(|row| row.get(field));

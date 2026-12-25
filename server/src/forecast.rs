@@ -14,8 +14,8 @@
 //!   there is a shortage.
 //! - `TIResourcesCost.CanAfford` asks for a stock of at least the cost.
 //!
-//! Real saves agree on the first (stocks change by the sum of the daily incomes
-//! they record) and on Water and Volatiles staying at zero with a negative income.
+//! Real saves agree on two points. Stocks change by the sum of the daily incomes that
+//! the saves record. Water and Volatiles stay at zero with a negative income.
 //! The rest comes only from the bytecode: Money below zero, and what Boost pays.
 
 use std::collections::BTreeMap;
@@ -54,8 +54,8 @@ const INFLUENCE: usize = 1;
 const BOOST: usize = 3;
 /// `TIResourcesCost.spaceResources`: from Water to the end.
 const FIRST_SPACE: usize = 4;
-/// The game keeps these secret at first, so nothing here names them before the
-/// snapshot has them, unless the question did.
+/// The game keeps these secret at first, so nothing here names them until the
+/// snapshot has them or the question names them.
 const FIRST_GATED: usize = 9;
 
 const NOT_KNOWN: &str = "hidden or not ready yet";
@@ -172,26 +172,12 @@ pub(crate) fn forecast(s: &Snapshot, given: &JsonObject) -> Result<Value, String
     }
     let question = Question::parse(given, &holdings)?;
     let boost_paid_today = missing(&holdings.stock, &holdings.income.map(daily));
-    for i in 0..RESOURCES.len() {
-        if let (Some(stock), Some(change)) = (&mut holdings.stock[i], question.one_time[i]) {
-            *stock += change;
-            if *stock < 0.0 && i != MONEY {
-                return Err(format!(
-                    "`one_time` takes more {} than {} ({}).",
-                    RESOURCES[i],
-                    if other.is_some() {
-                        "it has"
-                    } else {
-                        "you have"
-                    },
-                    round4(*stock - change)
-                ));
-            }
-        }
-        if let (Some(income), Some(change)) = (&mut holdings.income[i], question.monthly[i]) {
-            *income += change;
-        }
-    }
+    let owner = if other.is_some() {
+        "it has"
+    } else {
+        "you have"
+    };
+    holdings.change(&question, owner)?;
     let run = Forecast::new(&holdings, boost_paid_today);
     let date = |day| date(s.game_date, day);
 
@@ -207,55 +193,88 @@ pub(crate) fn forecast(s: &Snapshot, given: &JsonObject) -> Result<Value, String
     }
     if let Some(costs) = &question.costs {
         answer["afford"] = afford(&question, costs, &holdings, &run, &date);
-        for (i, name) in RESOURCES.iter().enumerate() {
-            if question.keep[i].is_some() && costs[i].is_none() {
-                notes.push(format!(
-                    "`keep` for {name} has no effect: `costs` does not use it."
-                ));
-            }
-        }
-        // `TIHabModuleTemplate.CostFromSpace` and
-        // `TISpaceShipTemplate.MixedResourceConstructionCost` call
-        // `TIResourcesCost.GetBoostSubstitutedCost`, not for
-        // `irreplaceableSpaceResources`.
-        let replaceable = FIRST_SPACE..FIRST_GATED;
-        if replaceable.clone().any(|i| {
-            costs[i].is_some_and(|_| holdings.stock[i].is_none_or(|s| s < question.need(costs, i)))
-        }) {
-            notes.push(
-                "For some hab modules and ships the game accepts Boost and Money in place of a \
-                 missing space resource. This is not counted."
-                    .to_string(),
-            );
-        }
+        notes.extend(cost_notes(&question, costs, &holdings));
     }
     if let Some(months) = question.months {
-        let day = days(months);
-        let stocks: serde_json::Map<_, _> = (0..RESOURCES.len())
-            .filter_map(|i| {
-                let mut row = run.shown(i, &holdings, &date);
-                row["then"] = json!(round4(run.stock(i, day)?));
-                Some((RESOURCES[i].to_string(), row))
-            })
-            .collect();
-        answer["stocks_then"] = json!({ "date": date(day), "stocks": stocks });
-        if day > EXACT_DAYS {
-            answer["stocks_then"]["note"] = json!(FAR);
-        }
-        if let Some(costs) = &question.costs {
-            let then = std::array::from_fn(|i| run.stock(i, day));
-            answer["stocks_then"]["count_affordable"] = question.count_affordable(costs, &then);
-        }
+        answer["stocks_then"] = stocks_then(&question, days(months), &holdings, &run, &date);
     }
     answer["runs_out"] = json!(runs_out(&run, &holdings, &date));
 
+    if (FIRST_SPACE..FIRST_GATED).any(|i| run.stocks[i].is_empty()) {
+        notes.push(
+            "Boost pays for missing space resources, so it can be lower than forecast if one of \
+             those in `unknown` runs out."
+                .to_string(),
+        );
+    }
+    answer["unknown"] = json!(unknown(&question, &holdings));
+    if !notes.is_empty() {
+        answer["notes"] = json!(notes);
+    }
+    Ok(answer)
+}
+
+fn cost_notes(question: &Question, costs: &Amounts, holdings: &Holdings) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (i, name) in RESOURCES.iter().enumerate() {
+        if question.keep[i].is_some() && costs[i].is_none() {
+            notes.push(format!(
+                "`keep` for {name} has no effect: `costs` does not use it."
+            ));
+        }
+    }
+    // `TIHabModuleTemplate.CostFromSpace` and
+    // `TISpaceShipTemplate.MixedResourceConstructionCost` call
+    // `TIResourcesCost.GetBoostSubstitutedCost`, not for
+    // `irreplaceableSpaceResources`.
+    let replaceable = FIRST_SPACE..FIRST_GATED;
+    if replaceable.clone().any(|i| {
+        costs[i].is_some_and(|_| holdings.stock[i].is_none_or(|s| s < question.need(costs, i)))
+    }) {
+        notes.push(
+            "For some hab modules and ships the game accepts Boost and Money in place of a \
+                 missing space resource. This is not counted."
+                .to_string(),
+        );
+    }
+    notes
+}
+
+/// The stocks on `day`, and how many of `costs` they pay for.
+fn stocks_then(
+    question: &Question,
+    day: usize,
+    holdings: &Holdings,
+    run: &Forecast,
+    date: &impl Fn(usize) -> Value,
+) -> Value {
+    let stocks: serde_json::Map<_, _> = (0..RESOURCES.len())
+        .filter_map(|i| {
+            let mut row = run.shown(i, holdings, date);
+            row["then"] = json!(round4(run.stock(i, day)?));
+            Some((RESOURCES[i].to_string(), row))
+        })
+        .collect();
+    let mut then = json!({ "date": date(day), "stocks": stocks });
+    if day > EXACT_DAYS {
+        then["note"] = json!(FAR);
+    }
+    if let Some(costs) = &question.costs {
+        let stocks = std::array::from_fn(|i| run.stock(i, day));
+        then["count_affordable"] = question.count_affordable(costs, &stocks);
+    }
+    then
+}
+
+/// The resources whose stock or income is not known, among those that an answer can name.
+fn unknown(question: &Question, holdings: &Holdings) -> Vec<String> {
     let asked = |i: usize| {
         [&question.keep, &question.one_time, &question.monthly]
             .into_iter()
             .chain(&question.costs)
             .any(|amounts| amounts[i].is_some())
     };
-    let unknown: Vec<String> = (0..RESOURCES.len())
+    (0..RESOURCES.len())
         .filter(|&i| i < FIRST_GATED || holdings.is_seen(i) || asked(i))
         .filter_map(|i| {
             let part = match (holdings.stock[i], holdings.income[i]) {
@@ -266,19 +285,7 @@ pub(crate) fn forecast(s: &Snapshot, given: &JsonObject) -> Result<Value, String
             };
             Some(format!("{}: its {part} {NOT_KNOWN}", RESOURCES[i]))
         })
-        .collect();
-    if (FIRST_SPACE..FIRST_GATED).any(|i| run.stocks[i].is_empty()) {
-        notes.push(
-            "Boost pays for missing space resources, so it can be lower than forecast if one of \
-             those in `unknown` runs out."
-                .to_string(),
-        );
-    }
-    answer["unknown"] = json!(unknown);
-    if !notes.is_empty() {
-        answer["notes"] = json!(notes);
-    }
-    Ok(answer)
+        .collect()
 }
 
 impl Holdings {
@@ -296,6 +303,26 @@ impl Holdings {
             stock: read("resources", me.resources.as_ref()),
             income: read("monthly_income", me.monthly_income.as_ref()),
         }
+    }
+
+    /// Applies `one_time` and `monthly`. `owner` is "you have" or "it has", for the error.
+    fn change(&mut self, question: &Question, owner: &str) -> Result<(), String> {
+        for i in 0..RESOURCES.len() {
+            if let (Some(stock), Some(change)) = (&mut self.stock[i], question.one_time[i]) {
+                *stock += change;
+                if *stock < 0.0 && i != MONEY {
+                    return Err(format!(
+                        "`one_time` takes more {} than {owner} ({}).",
+                        RESOURCES[i],
+                        round4(*stock - change)
+                    ));
+                }
+            }
+            if let (Some(income), Some(change)) = (&mut self.income[i], question.monthly[i]) {
+                *income += change;
+            }
+        }
+        Ok(())
     }
 
     fn is_seen(&self, i: usize) -> bool {
@@ -550,8 +577,8 @@ impl Forecast {
         }
     }
 
-    /// The stock now and the income that the forecast starts with, which for Boost
-    /// is not the one in the snapshot if `monthly` changes a space resource.
+    /// The stock now and the income that the forecast starts with. For Boost, that income
+    /// differs from the snapshot's if `monthly` changes a space resource.
     fn shown(&self, i: usize, holdings: &Holdings, date: &impl Fn(usize) -> Value) -> Value {
         let mut row = json!({
             "stock": holdings.stock[i].map(round4),
@@ -598,6 +625,14 @@ impl Forecast {
         (0..=self.last_day()).find(|&day| empty(day) && self.falls(i, day))
     }
 
+    fn covers(&self, i: usize, need: f64, day: usize) -> bool {
+        self.stock(i, day).is_some_and(|stock| covers(stock, need))
+    }
+
+    fn first_covers(&self, i: usize, need: f64) -> Option<usize> {
+        (0..=self.last_day()).find(|&day| self.covers(i, need, day))
+    }
+
     fn last_day(&self) -> usize {
         days(MAX_MONTHS)
     }
@@ -629,34 +664,20 @@ fn afford(
         .filter(|&i| costs[i].is_some())
         .collect();
     let need = |i| question.need(costs, i);
-    let enough = |i, day| run.stock(i, day).is_some_and(|s| covers(s, need(i)));
+    let enough = |i, day| run.covers(i, need(i), day);
     let enough_now = |i: usize| holdings.stock[i].is_some_and(|s| covers(s, need(i)));
-    let first = |i: usize| (0..=run.last_day()).find(|&day| enough(i, day));
+    let first = |i: usize| run.first_covers(i, need(i));
 
     let mut answer = json!({});
     let (mut unknown, mut known) = (Vec::new(), Vec::new());
     let mut rows = Vec::new();
     for &i in &needed {
-        let mut row = run.shown(i, holdings, date);
-        row["resource"] = json!(RESOURCES[i]);
-        row["need"] = json!(round4(need(i)));
         if run.stocks[i].is_empty() {
             unknown.push(i);
-            row["when"] = json!(if enough_now(i) {
-                "now; later is unknown"
-            } else {
-                "unknown"
-            });
         } else {
             known.push(i);
-            when(&mut row, first(i), run.stops_rising(i), date);
-            if first(i) == Some(0)
-                && let Some(day) = (1..=run.last_day()).find(|&day| !enough(i, day))
-            {
-                row["enough_until"] = date(day - 1);
-            }
         }
-        rows.push(row);
+        rows.push(cost_row(i, need(i), holdings, run, date));
     }
 
     let names = |list: &[usize]| list.iter().map(|&i| RESOURCES[i]).collect::<Vec<_>>();
@@ -701,6 +722,36 @@ fn afford(
     answer["count_affordable_now"] = question.count_affordable(costs, &holdings.stock);
     answer["resources"] = json!(rows);
     answer
+}
+
+/// When the stock of one resource covers `need`.
+fn cost_row(
+    i: usize,
+    need: f64,
+    holdings: &Holdings,
+    run: &Forecast,
+    date: &impl Fn(usize) -> Value,
+) -> Value {
+    let mut row = run.shown(i, holdings, date);
+    row["resource"] = json!(RESOURCES[i]);
+    row["need"] = json!(round4(need));
+    if run.stocks[i].is_empty() {
+        let is_enough_now = holdings.stock[i].is_some_and(|stock| covers(stock, need));
+        row["when"] = json!(if is_enough_now {
+            "now; later is unknown"
+        } else {
+            "unknown"
+        });
+        return row;
+    }
+    let first = run.first_covers(i, need);
+    when(&mut row, first, run.stops_rising(i), date);
+    if first == Some(0)
+        && let Some(day) = (1..=run.last_day()).find(|&day| !run.covers(i, need, day))
+    {
+        row["enough_until"] = date(day - 1);
+    }
+    row
 }
 
 /// Writes when something happens into `to`.

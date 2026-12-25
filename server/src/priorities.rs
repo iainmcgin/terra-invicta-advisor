@@ -9,7 +9,7 @@ use crate::contract::Nation;
 use crate::rules::records;
 use crate::templates::Record;
 
-/// Investment points for one completion, by the name on the screen.
+/// The name of each cost in the game's file, by the name of the priority on the screen.
 const COSTS: [(&str, &str); 8] = [
     ("Boost", "priority_BOO"),
     ("Mission Control", "priority_MC"),
@@ -21,23 +21,24 @@ const COSTS: [(&str, &str); 8] = [
     ("Found Military", "priority_FMI"),
 ];
 
-/// Boost a month that a new space program gives at once: 0.1 a year
+/// The Boost a month that a new space program gives at once: 0.1 a year
 /// (`TINationState.GrantSpaceFlightProgram`).
 pub(crate) const FROM_A_NEW_PROGRAM: f64 = 0.1 / 12.0;
 
 pub(crate) struct Priorities {
     config: Record,
-    /// Boost latitude by the `dataName` of a region, or why the files with them cannot be read.
+    /// The Boost latitude by the `dataName` of a region, or why the files with them cannot be read.
     latitudes: Result<HashMap<String, f64>, String>,
 }
 
 /// What one completed Boost priority adds to a nation's Boost a month.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Gain {
-    /// In the region nearest the equator, and in the one furthest from it.
+    /// The gain in the region nearest the equator.
     pub high: f64,
+    /// The gain in the region furthest from the equator.
     pub low: f64,
-    /// By this server, and not shown by the game.
+    /// Whether this server worked it out, because the file does not have what the game shows.
     pub worked_out: bool,
 }
 
@@ -62,7 +63,7 @@ impl Priorities {
         set.filter(|cost| *cost > 0.0)
     }
 
-    /// The file can set what the code has as a default.
+    /// Returns a constant of the game. The file can set what the code has as a default.
     fn constant(&self, name: &str, default: f64) -> f64 {
         let set = self.config.get(name).and_then(Value::as_f64);
         set.unwrap_or(default)
@@ -77,7 +78,8 @@ impl Priorities {
         (equator - latitude.abs() / divisor) * tons / 12.0
     }
 
-    /// As the game shows it, or worked out from the regions. `None`: neither is known.
+    /// Returns the gain as the game shows it, or worked out from the regions. `None` if neither is
+    /// known.
     pub fn boost_gain(&self, nation: &Nation) -> Option<Gain> {
         if let Some(high) = nation.boost_per_completion {
             return Some(Gain {
@@ -89,8 +91,8 @@ impl Priorities {
         self.boost_from_regions(nation)
     }
 
-    /// Why the Boost that one completion gives is not known for some of `nations`: the error of a
-    /// file that they need.
+    /// Returns why the Boost that one completion gives is not known for some of `nations`: the
+    /// error of a file that they need.
     pub fn boost_problem(&self, nations: &[&Nation]) -> Option<String> {
         let why = self.latitudes.as_ref().err()?;
         let needs = |n: &&Nation| n.boost_per_completion.is_none() && n.regions.is_some();
@@ -107,7 +109,7 @@ impl Priorities {
             let latitude = latitudes.get(region)?;
             Some(self.at_latitude(*latitude))
         });
-        // One that is not known can be the best.
+        // A gain that is not known can be the best.
         let gains: Vec<f64> = gains.collect::<Option<_>>()?;
         Some(Gain {
             high: gains.iter().copied().fold(f64::MIN, f64::max),
@@ -116,15 +118,15 @@ impl Priorities {
         })
     }
 
-    /// Money a month of one completed Funding priority:
-    /// `TINationState.spaceFundingPriorityIncomeChange`. In the changes of 14 nations from 1
-    /// to 16 February 2027, each is a whole number of these.
+    /// Returns the Money a month of one completed Funding priority:
+    /// `TINationState.spaceFundingPriorityIncomeChange`. In the changes of 14 nations from 1 to 16
+    /// February 2027, each is a whole number of these.
     pub fn funding_gain(&self, nation: &Nation) -> f64 {
         let base = self.constant("fundingPriorityBaseIncomeIncrease", 10.0);
         (base + nation.control_points.len() as f64) / 12.0
     }
 
-    /// Education that one completed Knowledge priority adds:
+    /// Returns the education that one completed Knowledge priority adds:
     /// `TINationState.knowledgePriorityEducationChange`.
     pub fn education_gain(&self, population: f64, education: f64) -> f64 {
         let step = self.constant("knowledgePriorityEducationIncrease", 0.005);
@@ -139,7 +141,7 @@ impl Priorities {
     }
 }
 
-/// The research a month that a nation makes, before the bonus of an adviser.
+/// Returns the research a month that a nation makes, before the bonus of an adviser.
 ///
 /// With the numbers of all 174 nations on 1 and on 16 February 2027 this is within 1% of the
 /// exported research.
@@ -157,13 +159,15 @@ pub(crate) fn research_by_rule(nation: &Nation, education: f64, cohesion: f64, u
     all * (1.25 - (cohesion - 5.0).abs() / 10.0) * (1.0 - unrest * unrest * 0.01)
 }
 
-/// The most that Funding priorities can reach: as exported, or `TINationState.maxFunding_year`.
+/// Returns the most that Funding priorities can reach: as exported, or
+/// `TINationState.maxFunding_year`.
 pub(crate) fn funding_limit_month(nation: &Nation) -> f64 {
     let limit = nation.funding_limit_month;
     limit.unwrap_or(0.005 * nation.gdp / 1e6 / 12.0)
 }
 
-/// Points gathered for the next completion of an open priority. `None`: not known.
+/// Returns the points gathered for the next completion of an open priority, or `None` if they are
+/// not known.
 pub(crate) fn progress(nation: &Nation, priority: &str) -> Option<f64> {
     let progress = nation.priority_progress.as_ref()?;
     match progress.get(priority) {

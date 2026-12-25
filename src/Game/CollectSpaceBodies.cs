@@ -55,7 +55,7 @@ namespace TerraInvictaAdvisor
             record.Launches = read.Optional("launches", () => LaunchesTo(player, body, outposts));
             record.MineBoost = read.Optional("mine_boost", () => MineBoost(player, body));
             if (read.Broken) return;
-            // A gas giant that the player cannot reach has nothing to say.
+            // Such as a gas giant that the player cannot reach: its record would be empty.
             if (body.habSites.Length == 0 && record.Launches != null && record.Launches.Count == 0) return;
 
             bool surveyed = record.Survey == "done";

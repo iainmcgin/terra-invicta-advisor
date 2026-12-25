@@ -3,11 +3,16 @@
     writes.py Type.Method ...
     writes.py --wide [--without REGEX] Type.Method ...
 
-Without --wide it follows calls by name: overloads are merged, and overrides are not followed. With --wide it
-follows the exact overload, every override of a virtual method, implementations of the game's interfaces,
-methods of generic types, and iterators. It then also lists random draws and changes to collections, with the
-calls that lead to them. --without does not enter methods that match, such as conditions that the installed
-data does not use: say why it is right to leave them out where you cite the result. A name can be a line of contract/game-api-allowlist.txt.
+Without --wide it follows calls by name: it merges overloads and skips overrides.
+
+With --wide it follows the exact overload and every override of a virtual method. It also follows implementations
+of the game's interfaces, methods of generic types, and iterators. It then also lists random draws and changes to
+collections, with the calls that lead to them.
+
+--without skips the methods that match, such as conditions that the installed data does not use. Where you cite the
+result, say why it is right to leave them out.
+
+A name can be a line of contract/game-api-allowlist.txt.
 
 "Can" is meant in both: neither knows which branch runs, or which type an object really has. Neither follows a
 call that comes back from a library, such as Equals from Dictionary.

@@ -1,5 +1,5 @@
 //! The search behind `plan_missions`: who does what, at what spend, for the
-//! highest total value. It knows nothing of the game, only people, choices and
+//! highest total value. The game does not appear here, only people, choices and
 //! budgets.
 //!
 //! Branch and bound over the wanted entries. The upper bound prices each
@@ -11,6 +11,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Absorbs rounding when a cost is compared with a stock.
 const TOLERANCE: f64 = 1e-9;
+
+/// Steps of the search for the alternatives, for all entries left out together, and for unknown
+/// refunds. As with `STEPS` in `report`, the tables are not counted.
+pub(super) const EXTRA_STEPS: usize = 200_000;
+
+/// Scores closer than this are equal. It is more than `REPLACING` and `SPENDING_ALL` take off a
+/// whole plan.
+pub(super) const EQUAL: f64 = 5e-6;
 
 /// The table of bounds has one row for each set of people.
 pub(super) const MOST_PEOPLE: usize = 12;
@@ -51,7 +59,7 @@ impl Choice {
 pub(super) struct Person {
     /// By resource: what comes back when this person gets a new mission.
     pub refund: Vec<f64>,
-    /// The keys this person keeps occupied if they get no new mission.
+    /// The keys this person keeps occupied without a new mission.
     pub holds: Vec<usize>,
     pub choices: Vec<Choice>,
 }
@@ -100,7 +108,7 @@ impl Effort {
 }
 
 impl Problem {
-    /// Whether this plan could be carried out.
+    /// Whether the choices of this plan can all be made together.
     fn allows(&self, picks: &Picks) -> bool {
         let mut taken = HashSet::new();
         for (person, pick) in self.people.iter().zip(picks) {
@@ -262,8 +270,8 @@ impl<'a> Solver<'a> {
         Some(plan)
     }
 
-    /// Takes a cheaper choice of the same person, entry and kind where it loses
-    /// nothing: the search stops at the first of several equal plans.
+    /// Takes a cheaper choice of the same person, entry and kind if the plan stays as good. The
+    /// search stops at the first of several equal plans, so it can miss one.
     fn spend_less(&self, plan: &mut Plan) {
         for (i, person) in self.problem.people.iter().enumerate() {
             let Some(pick) = plan.picks[i] else { continue };
@@ -304,13 +312,16 @@ fn value(problem: &Problem, picks: &Picks) -> f64 {
 struct State {
     at: usize,
     free: usize,
-    /// The first person who may take the next entry: see `visit`.
+    /// The first person who can take the next entry: see `turn`.
     first: usize,
     /// By resource, as bits. What came back follows from `free`.
     spent: Vec<u64>,
     /// The taken keys that someone still free could want or holds.
     taken: Vec<usize>,
 }
+
+/// By person and place in the order: choices with their priced value, and their index.
+type Priced = Vec<Vec<Vec<(f64, usize)>>>;
 
 struct Search<'a> {
     problem: &'a Problem,
@@ -320,10 +331,10 @@ struct Search<'a> {
     forced: bool,
     /// By person and place in `order`: allowed choices with their value less the
     /// price of what they spend, plus that of what comes back, best first.
-    priced: Vec<Vec<Vec<(f64, usize)>>>,
+    priced: Priced,
     /// By place in `order` and set of people still free: the most priced value
-    /// that they can add from there on, or minus infinity if a person who must
-    /// get a mission can no longer.
+    /// that they can add from there on. Minus infinity if a person who must
+    /// get a mission cannot get one from there.
     best_from: Vec<Vec<f64>>,
     /// By person and key: the last place in `order` where they have a choice with
     /// that key. For a key they hold, past every place.
@@ -340,107 +351,128 @@ struct Search<'a> {
     best: Option<Plan>,
 }
 
+fn everyone(people: usize) -> usize {
+    (1 << people) - 1
+}
+
+/// The wanted entries, the forced one first and then those worth the most. Equal ones are
+/// adjacent.
+fn decision_order(problem: &Problem, forced: Option<usize>) -> Vec<usize> {
+    let mut worth = vec![0.0_f64; problem.same.len()];
+    for choice in problem.people.iter().flat_map(|p| &p.choices) {
+        worth[choice.want] = worth[choice.want].max(choice.value);
+    }
+    let mut order: Vec<usize> = (0..problem.same.len()).collect();
+    // Entries that are the same have the same worth.
+    order.sort_by(|a, b| {
+        let is_forced = |want: &usize| Some(problem.same[*want]) == forced;
+        is_forced(b)
+            .cmp(&is_forced(a))
+            .then(worth[*b].total_cmp(&worth[*a]))
+            .then(problem.same[*a].cmp(&problem.same[*b]))
+            .then(a.cmp(b))
+    });
+    order
+}
+
+/// The choices that `demand` allows, by descending priced value.
+fn priced_choices(solver: &Solver, demand: &Demand, order: &[usize]) -> Priced {
+    let people = &solver.problem.people;
+    let mut place = vec![0; order.len()];
+    for (at, want) in order.iter().enumerate() {
+        place[*want] = at;
+    }
+    let mut priced = vec![vec![Vec::new(); order.len()]; people.len()];
+    for (i, person) in people.iter().enumerate() {
+        let refund = person.refund.iter().zip(&solver.prices);
+        let returned: f64 = refund.map(|(amount, price)| amount * price).sum();
+        for (c, choice) in person.choices.iter().enumerate() {
+            let barred = demand
+                .people
+                .iter()
+                .any(|(who, kinds)| *who == i && kinds.contains(&choice.kind));
+            if !barred {
+                let cost = choice.spend.map_or(0.0, |(r, n)| n * solver.prices[r]);
+                priced[i][place[choice.want]].push((choice.value - cost + returned, c));
+            }
+        }
+        for choices in &mut priced[i] {
+            choices.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        }
+    }
+    priced
+}
+
+/// `Search::best_from`, from the last of the `places` back to the first.
+fn best_from(priced: &Priced, places: usize, forced: bool, demand: &Demand) -> Vec<Vec<f64>> {
+    let needed = demand.people.iter().fold(0, |set, (i, _)| set | 1 << i);
+    let sets = 1_usize << priced.len();
+    let mut best_from = vec![vec![0.0; sets]; places + 1];
+    for (set, best) in best_from[places].iter_mut().enumerate() {
+        if set & needed != 0 {
+            *best = f64::NEG_INFINITY;
+        }
+    }
+    for at in (0..places).rev() {
+        for set in 0..sets {
+            let mut best = if at == 0 && forced {
+                f64::NEG_INFINITY
+            } else {
+                best_from[at + 1][set]
+            };
+            for (i, choices) in priced.iter().enumerate() {
+                if set & 1 << i != 0
+                    && let Some((worth, _)) = choices[at].first()
+                {
+                    best = best.max(worth + best_from[at + 1][set & !(1 << i)]);
+                }
+            }
+            best_from[at][set] = best;
+        }
+    }
+    best_from
+}
+
+/// `Search::last_use`.
+fn last_use(problem: &Problem, priced: &Priced) -> Vec<HashMap<usize, usize>> {
+    let mut last_use = vec![HashMap::new(); problem.people.len()];
+    for (i, person) in problem.people.iter().enumerate() {
+        for (at, choices) in priced[i].iter().enumerate() {
+            for (_, choice) in choices {
+                last_use[i].insert(person.choices[*choice].key, at);
+            }
+        }
+        for key in &person.holds {
+            last_use[i].insert(*key, usize::MAX);
+        }
+    }
+    last_use
+}
+
 impl<'a> Search<'a> {
     fn new(solver: &Solver<'a>, demand: &Demand) -> Self {
         let problem = solver.problem;
         let people = problem.people.len();
 
-        let mut worth = vec![0.0_f64; problem.same.len()];
-        for choice in problem.people.iter().flat_map(|p| &p.choices) {
-            worth[choice.want] = worth[choice.want].max(choice.value);
-        }
         let forced = demand.want.map(|want| problem.same[want]);
-        let mut order: Vec<usize> = (0..problem.same.len()).collect();
-        // Entries that are the same have the same worth.
-        order.sort_by(|a, b| {
-            let is_forced = |want: &usize| Some(problem.same[*want]) == forced;
-            is_forced(b)
-                .cmp(&is_forced(a))
-                .then(worth[*b].total_cmp(&worth[*a]))
-                .then(problem.same[*a].cmp(&problem.same[*b]))
-                .then(a.cmp(b))
-        });
-        let mut place = vec![0; order.len()];
-        for (at, want) in order.iter().enumerate() {
-            place[*want] = at;
-        }
-
-        let mut priced = vec![vec![Vec::new(); order.len()]; people];
-        for (i, person) in problem.people.iter().enumerate() {
-            let returned: f64 = person
-                .refund
-                .iter()
-                .zip(&solver.prices)
-                .map(|(amount, price)| amount * price)
-                .sum();
-            for (c, choice) in person.choices.iter().enumerate() {
-                let barred = demand
-                    .people
-                    .iter()
-                    .any(|(who, kinds)| *who == i && kinds.contains(&choice.kind));
-                if !barred {
-                    let cost = choice.spend.map_or(0.0, |(r, n)| n * solver.prices[r]);
-                    priced[i][place[choice.want]].push((choice.value - cost + returned, c));
-                }
-            }
-            for choices in &mut priced[i] {
-                choices.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-            }
-        }
-
-        let needed = demand.people.iter().fold(0, |set, (i, _)| set | 1 << i);
-        let sets = 1_usize << people;
-        let mut best_from = vec![vec![0.0; sets]; order.len() + 1];
-        for (set, best) in best_from[order.len()].iter_mut().enumerate() {
-            if set & needed != 0 {
-                *best = f64::NEG_INFINITY;
-            }
-        }
-        for at in (0..order.len()).rev() {
-            for set in 0..sets {
-                let mut best = if at == 0 && forced.is_some() {
-                    f64::NEG_INFINITY
-                } else {
-                    best_from[at + 1][set]
-                };
-                for (i, choices) in priced.iter().enumerate() {
-                    if set & 1 << i != 0
-                        && let Some((worth, _)) = choices[at].first()
-                    {
-                        best = best.max(worth + best_from[at + 1][set & !(1 << i)]);
-                    }
-                }
-                best_from[at][set] = best;
-            }
-        }
-
+        let order = decision_order(problem, forced);
+        let priced = priced_choices(solver, demand, &order);
+        let best_from = best_from(&priced, order.len(), forced.is_some(), demand);
         let end = priced
             .iter()
             .map(|places| {
-                places
-                    .iter()
-                    .rposition(|c| !c.is_empty())
-                    .map_or(0, |p| p + 1)
+                let last = places.iter().rposition(|choices| !choices.is_empty());
+                last.map_or(0, |place| place + 1)
             })
             .collect();
-        let mut last_use = vec![HashMap::new(); people];
-        for (i, person) in problem.people.iter().enumerate() {
-            for (at, choices) in priced[i].iter().enumerate() {
-                for (_, choice) in choices {
-                    last_use[i].insert(person.choices[*choice].key, at);
-                }
-            }
-            for key in &person.holds {
-                last_use[i].insert(*key, usize::MAX);
-            }
-        }
+        let last_use = last_use(problem, &priced);
         let ceiling: f64 = problem
             .available
             .iter()
             .zip(&solver.prices)
             .map(|(amount, price)| amount.max(0.0) * price)
             .sum();
-        let root = ceiling + best_from[0][sets - 1];
+        let root = ceiling + best_from[0][everyone(people)];
         Self {
             problem,
             order,
@@ -461,7 +493,7 @@ impl<'a> Search<'a> {
 
     /// The set of all people.
     fn everyone(&self) -> usize {
-        (1 << self.problem.people.len()) - 1
+        everyone(self.problem.people.len())
     }
 
     /// Whether plans worth at most `bound` cannot be improvements.
@@ -495,20 +527,7 @@ impl<'a> Search<'a> {
             return;
         }
 
-        // Of entries that are the same, later ones go to later people, and none
-        // is fulfilled after one is not.
-        let group = |at: usize| self.problem.same[self.order[at]];
-        let mut first = 0;
-        let mut skippable = !(self.forced && at == 0);
-        if at > 0 && group(at) == group(at - 1) {
-            let previous = self.order[at - 1];
-            let holder = (0..self.picks.len()).find(|i| {
-                self.picks[*i].is_some_and(|c| self.problem.people[*i].choices[c].want == previous)
-            });
-            first = holder.map_or(self.picks.len(), |i| i + 1);
-            skippable = true;
-        }
-
+        let (first, skippable) = self.turn(at);
         // The same state can be reached in many ways, above all when targets are
         // much alike. Only a higher value than before can lead to a better plan.
         let state = self.state(at, free, first);
@@ -541,17 +560,33 @@ impl<'a> Search<'a> {
                 continue;
             };
             let key = self.problem.people[i].choices[choice].key;
-            let taken = self.picks.iter().zip(&self.problem.people);
-            if taken
-                .filter_map(|(pick, person)| Some(person.choices[(*pick)?].key))
-                .any(|taken| taken == key)
-            {
+            if self.taken_keys().any(|taken| taken == key) {
                 continue;
             }
             self.picks[i] = Some(choice);
             self.visit(at + 1, free & !(1 << i), priced + worth, effort);
             self.picks[i] = None;
         }
+    }
+
+    /// The first person who can take the entry at `at`, and whether it can be left out. Of entries
+    /// that are the same, later ones go to later people, and none is fulfilled after one is not.
+    fn turn(&self, at: usize) -> (usize, bool) {
+        let group = |at: usize| self.problem.same[self.order[at]];
+        if at == 0 || group(at) != group(at - 1) {
+            return (0, !(self.forced && at == 0));
+        }
+        let previous = self.order[at - 1];
+        let holder = (0..self.picks.len()).find(|i| {
+            self.picks[*i].is_some_and(|c| self.problem.people[*i].choices[c].want == previous)
+        });
+        (holder.map_or(self.picks.len(), |i| i + 1), true)
+    }
+
+    /// The keys of the choices made so far.
+    fn taken_keys(&self) -> impl Iterator<Item = usize> {
+        let picked = self.picks.iter().zip(&self.problem.people);
+        picked.filter_map(|(pick, person)| Some(person.choices[(*pick)?].key))
     }
 
     fn state(&self, at: usize, free: usize, first: usize) -> State {
@@ -588,12 +623,7 @@ impl<'a> Search<'a> {
             .filter(|(i, person)| {
                 free & 1 << i != 0 && self.end[*i] <= at && !person.holds.is_empty()
             })
-            .any(|(_, person)| {
-                let picked = self.picks.iter().zip(&self.problem.people);
-                picked
-                    .filter_map(|(pick, other)| Some(other.choices[(*pick)?].key))
-                    .any(|key| person.holds.contains(&key))
-            })
+            .any(|(_, person)| self.taken_keys().any(|key| person.holds.contains(&key)))
     }
 
     /// Whether the missions so far could be paid for, if everyone still free
@@ -611,9 +641,9 @@ impl<'a> Search<'a> {
     }
 }
 
-/// Adds up to `more` plans to `plans`, which holds the best one. Each is the best
-/// of those that hold something which none before it holds: a person with another
-/// kind of mission.
+/// Adds up to `more` plans to `plans`, whose first is the best one. Each new one is the best of
+/// those that differ from every plan before it. Two plans differ if some person has another kind
+/// of mission.
 pub(super) fn add_alternatives(
     solver: &Solver,
     plans: &mut Vec<Plan>,

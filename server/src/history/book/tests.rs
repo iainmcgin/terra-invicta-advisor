@@ -109,7 +109,8 @@ fn two_equal_lines_of_one_day_stay_two() {
     assert_eq!(told(&history, &world).len(), 2);
 }
 
-/// An older mod writes no log, only the lists of the snapshot, in which one message can be twice.
+/// An older mod writes only the lists of the snapshot, in which one message can be twice, and
+/// leaves out the log.
 #[test]
 fn the_lists_of_the_snapshot_are_enough() {
     let mut world = world();
@@ -361,7 +362,7 @@ fn a_log_that_cannot_be_written_or_is_too_large_is_said_and_costs_no_answer() {
     }
 }
 
-/// What came of it in the abandoned future says nothing about this one.
+/// What came of it in the abandoned future does not count for this one.
 #[test]
 fn what_happens_again_after_an_older_save_is_new() {
     let mut world = world();

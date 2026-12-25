@@ -7,26 +7,26 @@ use crate::mod_version;
 use crate::names::{Match, find, fold};
 use crate::orgs::compact;
 
-/// Late in a campaign the player can reach hundreds of bodies.
+/// The most rows of an answer. Late in a campaign the player can reach hundreds of bodies.
 const MOST_ROWS: usize = 40;
 
 const FREE: &str = "`free` at a site: nobody has a base there, planned or built. False without `base`: \
     a base stands there, and you know nothing else about it. In `unknown`: your survey is not finished.";
 
-/// For a file without `free`, which an older mod wrote.
+/// The note for a file without `free`, which an older mod wrote.
 const NO_BASE: &str = "A site without `base` has none that your faction knows of. There can still be a hidden \
     one, so do not call it free: the game decides at its list of targets.";
 
 const AT_SITES: &str = "`outpost` at a site is the price of a first base there. Without it: taken, not known, \
     or not surveyed.";
 
-/// Whether nobody has a base there. `None`: not known.
+/// Returns whether the site is free, or `None` if that is not known.
 pub(crate) fn is_free(site: &HabSite) -> Option<bool> {
     site.free.or(site.base.is_some().then_some(false))
 }
 
-/// What the file does not tell of a site, beside its `unknown`. A null base means only that the
-/// player knows of none: whether there is one is known only of a free site.
+/// Returns what the file does not tell of a site, beside its `unknown`. A null base means only that
+/// the player knows of none: whether there is one is known only of a free site.
 pub(crate) fn not_known(site: &HabSite) -> &'static [&'static str] {
     match is_free(site) {
         Some(true) => &[],
@@ -36,7 +36,8 @@ pub(crate) fn not_known(site: &HabSite) -> &'static [&'static str] {
     }
 }
 
-/// In the file of an older mod, the sites of a surveyed body do not say whether they are free.
+/// Returns the note on the sites. In the file of an older mod, those of a surveyed body do not say
+/// whether they are free.
 fn about_sites(bodies: &[SpaceBody]) -> &'static str {
     let surveyed = bodies.iter().filter(|body| rank(body) == 0);
     let mut sites = surveyed.flat_map(|body| &body.sites);
@@ -56,7 +57,7 @@ const LAUNCHES: &str = "From Earth, to the site or orbit that needs the least Bo
 const SURVEY_FIRST: &str = "A first base (outpost) needs your own finished survey of the body. \
     Until then the game gives no price for one, so none is here.";
 
-/// Those the player can act on, or one body with its sites and what orbits it.
+/// Returns the bodies that the player can act on, or one body with its sites and what orbits it.
 pub fn get_space_bodies(s: &Snapshot, body: Option<&str>) -> Result<Value, String> {
     let bodies = s.space_bodies.as_ref().ok_or_else(|| {
         // A refusal carries no `mod_warning`.
@@ -111,7 +112,7 @@ fn least_boost(body: &SpaceBody) -> f64 {
     boost.fold(f64::INFINITY, f64::min)
 }
 
-/// By kind: the cost, the days until it is done, and the place it is for.
+/// Returns the launches by kind: the cost, the days until it is done, and the place it is for.
 fn launches(launches: &[Launch]) -> Value {
     let by_kind = launches.iter().map(|launch| {
         let mut answer = json!(launch.cost);
@@ -133,7 +134,7 @@ fn is_of_use(body: &SpaceBody) -> bool {
         || body.sites.iter().any(|site| is_free(site) == Some(false))
 }
 
-/// The game calls the Moon only Luna.
+/// Returns the name of a body in the game, which calls the Moon only Luna.
 pub(crate) fn name_in_game(query: &str) -> &str {
     match fold(query.trim()).as_str() {
         "moon" | "the moon" => "Luna",
@@ -143,35 +144,15 @@ pub(crate) fn name_in_game(query: &str) -> &str {
 
 fn one(s: &Snapshot, bodies: &[SpaceBody], query: &str) -> Result<Value, String> {
     let query = name_in_game(query);
-    let around: Vec<Value> = bodies
-        .iter()
-        .filter(|b| {
-            b.orbits
-                .as_ref()
-                .is_some_and(|o| fold(o) == fold(query.trim()))
-        })
-        .map(row)
-        .collect();
     let body = match find(bodies, query, |b| b.id, |b| &b.name) {
         Match::One(body) => body,
-        // Such as Jupiter, which has no site of its own.
-        _ if !around.is_empty() => {
-            return Ok(json!({ "orbited_by": around, "note": about_sites(bodies) }));
-        }
-        Match::Many(names) => {
-            return Err(format!(
-                "\"{query}\" matches several bodies: {}. Ask for one of these.",
-                names.join(", ")
-            ));
-        }
-        Match::None(close) => {
-            let close = match close[..] {
-                [] => String::new(),
-                _ => format!(" Closest: {}.", close.join(", ")),
-            };
-            return Err(format!(
-                "No body with sites for a base is named \"{query}\".{close}"
-            ));
+        no_match => {
+            // Such as Jupiter, which has no site of its own.
+            let around = rows_around(bodies, |center| fold(center) == fold(query.trim()));
+            if !around.is_empty() {
+                return Ok(json!({ "orbited_by": around, "note": about_sites(bodies) }));
+            }
+            return Err(why_not_one(query, &no_match));
         }
     };
     let mut answer = compact(json!(body));
@@ -188,11 +169,7 @@ fn one(s: &Snapshot, bodies: &[SpaceBody], query: &str) -> Result<Value, String>
         compact(row)
     });
     answer["sites"] = sites.collect();
-    let moons: Vec<Value> = bodies
-        .iter()
-        .filter(|b| b.orbits.as_deref() == Some(body.name.as_str()))
-        .map(row)
-        .collect();
+    let moons = rows_around(bodies, |center| center == body.name);
     if !moons.is_empty() {
         answer["orbited_by"] = json!(moons);
     }
@@ -218,7 +195,27 @@ fn one(s: &Snapshot, bodies: &[SpaceBody], query: &str) -> Result<Value, String>
     Ok(answer)
 }
 
-/// A body in one line: its sites are counted, and named by whether they are free.
+/// Returns the bodies that orbit one for whose name `is_center` is true.
+fn rows_around(bodies: &[SpaceBody], is_center: impl Fn(&str) -> bool) -> Vec<Value> {
+    let is_around = |body: &&SpaceBody| body.orbits.as_deref().is_some_and(&is_center);
+    bodies.iter().filter(is_around).map(row).collect()
+}
+
+fn why_not_one(query: &str, found: &Match<SpaceBody>) -> String {
+    match found {
+        Match::Many(names) => format!(
+            "\"{query}\" matches several bodies: {}. Ask for one of these.",
+            names.join(", ")
+        ),
+        Match::None(close) if !close.is_empty() => format!(
+            "No body with sites for a base is named \"{query}\". Closest: {}.",
+            close.join(", ")
+        ),
+        _ => format!("No body with sites for a base is named \"{query}\"."),
+    }
+}
+
+/// Returns a body in one line: its sites are counted, and named by whether they are free.
 fn row(body: &SpaceBody) -> Value {
     let mut row = compact(json!(body));
     let taken: Vec<Value> = body

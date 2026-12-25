@@ -7,8 +7,8 @@ use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-/// Where the server keeps its history: `%LOCALAPPDATA%\terra-invicta-advisor` on Windows, else
-/// `$XDG_DATA_HOME/terra-invicta-advisor` or the same in `~/.local/share`. A variable with a
+/// Returns where the server keeps its history: `%LOCALAPPDATA%\terra-invicta-advisor` on Windows,
+/// else `$XDG_DATA_HOME/terra-invicta-advisor` or the same in `~/.local/share`. A variable with a
 /// relative path is ignored. `None` if the home folder has no absolute path either.
 pub fn state_folder() -> Option<PathBuf> {
     let data = if cfg!(windows) {
@@ -20,8 +20,8 @@ pub fn state_folder() -> Option<PathBuf> {
     Some(data.join("terra-invicta-advisor"))
 }
 
-/// The folder in which the mod writes, whether it is there yet or not: the mod makes it when the
-/// first campaign is loaded. `None` if there is no usual place.
+/// Returns the folder in which the mod writes, or `None` if there is no usual place. The folder may
+/// not be there yet: the mod makes it when the first campaign is loaded.
 pub fn data_folder() -> Option<PathBuf> {
     if !cfg!(windows) {
         return None;
@@ -36,8 +36,8 @@ pub fn data_folder() -> Option<PathBuf> {
     Some(app_data()?.join(parts.iter().collect::<PathBuf>()))
 }
 
-/// The game's folder in a Steam library, on Windows. `Ok(None)` on other systems, which have no
-/// usual place.
+/// Returns the game's folder in a Steam library, on Windows. `Ok(None)` on other systems, which
+/// have no usual place.
 ///
 /// # Errors
 ///
@@ -55,14 +55,14 @@ fn absolute(name: &str) -> Option<PathBuf> {
     path.is_absolute().then_some(path)
 }
 
-/// `AppData` in Windows. Without `USERPROFILE`, `home_dir` asks Windows.
+/// Returns the `AppData` folder on Windows. Without `USERPROFILE`, `home_dir` asks Windows.
 fn app_data() -> Option<PathBuf> {
     let user = env::home_dir().filter(|user| user.is_absolute())?;
     Some(user.join("AppData"))
 }
 
-/// Where Windows has its programs. Steam is in the one for 32-bit programs, but many MCP clients
-/// pass on only a few variables, and `ProgramFiles(x86)` is not among them.
+/// Returns where Windows has its programs. Steam is in the folder for 32-bit programs, but many MCP
+/// clients pass on only a few variables, and `ProgramFiles(x86)` is not among them.
 fn program_folders(variable: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let variable = |name| variable(name).filter(|value| !value.is_empty());
     let with = |start: &OsString, end: &str| {
@@ -83,7 +83,7 @@ fn program_folders(variable: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> 
     folders
 }
 
-/// In one of Steam's libraries. Steam itself is looked for in these folders only.
+/// Finds the game in one of Steam's libraries. Steam itself is looked for in these folders only.
 fn game_in(programs: &[PathBuf]) -> Result<PathBuf, String> {
     let steam: Vec<PathBuf> = programs.iter().map(|p| p.join("Steam")).collect();
     let mut libraries = steam.clone();
@@ -104,7 +104,7 @@ fn game_in(programs: &[PathBuf]) -> Result<PathBuf, String> {
     })
 }
 
-/// The folders in `libraryfolders.vdf`, with lines such as `"path"  "D:\\Games"`.
+/// Returns the folders in `libraryfolders.vdf`, which has lines such as `"path"  "D:\\Games"`.
 fn steam_libraries(list: &str) -> Vec<PathBuf> {
     let path = |line: &str| {
         let value = line.trim().strip_prefix("\"path\"")?.trim();

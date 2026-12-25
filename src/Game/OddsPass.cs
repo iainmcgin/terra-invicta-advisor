@@ -46,7 +46,7 @@ namespace TerraInvictaAdvisor
             ready = IsReady;
         }
 
-        // 0 when it did nothing.
+        // 0 when the sweep took no step.
         public double LastTickMs
         {
             get { return runner.LastTickMs; }

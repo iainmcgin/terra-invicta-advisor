@@ -5,8 +5,11 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+use super::LIKELY;
+use super::cases::Outcome;
+use super::deal::{Deal, facts, resource, shown};
+use super::market::Market;
 use super::model::{OrgFacts, least_part, their_part};
-use super::{Deal, LIKELY, Market, Outcome, facts, resource, shown};
 use crate::contract::{Faction, Org, OrgPlace, Snapshot};
 use crate::history::orgs::{SeenIn, Sighting, Sightings};
 use crate::mod_version;
@@ -14,10 +17,10 @@ use crate::names::{fold, is_part_of};
 use crate::rounding::round1;
 use crate::trade_window::{COUNT, RESOURCES, Window, is_shown};
 
-/// The orgs in one answer to `find`, and in the overview of one faction.
+/// The most orgs in one answer to `find`, and in the overview of one faction.
 const MOST_FOUND: usize = 8;
 const FEW: usize = 5;
-/// Of the player's for each of theirs.
+/// The most orgs of the player that are named for each of theirs.
 const MOST_PARTNERS: usize = 3;
 const MOST_NAMES: usize = 10;
 const ATTRIBUTES: [&str; 7] = [
@@ -29,7 +32,7 @@ const ATTRIBUTES: [&str; 7] = [
     "Science",
     "Security",
 ];
-/// What `EvaluateOrgForTrade` counts. Without one of these the price would be too low.
+/// The fields that `EvaluateOrgForTrade` counts. Without one of them the price would be too low.
 const COUNTED: [&str; 6] = [
     "monthly_income",
     "attributes",
@@ -49,7 +52,7 @@ pub(super) struct TheirOrg<'a> {
 }
 
 impl TheirOrg<'_> {
-    /// `None`: what it gives is not known, or only in part.
+    /// Returns what the org gives, or `None` if that is not known, or only in part.
     pub fn facts(&self) -> Option<OrgFacts> {
         let seen = self.seen.filter(|seen| is_whole(&seen.org));
         seen.map(|seen| facts(&seen.org))
@@ -68,14 +71,15 @@ fn is_whole(org: &Org) -> bool {
     !org.unknown.iter().any(is_counted)
 }
 
-/// With what each side counts for it in each case.
+/// An org with what each side counts for it in each case.
 struct Counted<'a> {
     org: &'a Org,
     theirs: Vec<f64>,
     yours: Vec<f64>,
 }
 
-/// Such as "Administration 3, 2 Influence a month, mission Hostile Takeover".
+/// Writes what an org gives, such as "Administration 3, 2 Influence a month, mission Hostile
+/// Takeover".
 fn gives(s: &Snapshot, org: &Org) -> String {
     let percent = |x: f64| format!("{:+}%", round1(100.0 * x));
     let attributes = org.attributes.iter().flatten();
@@ -117,7 +121,7 @@ fn day(s: &Snapshot, date: chrono::NaiveDate) -> String {
     }
 }
 
-/// Where and when it was seen last.
+/// Says where and when the org was seen last.
 pub(super) fn seen_text(s: &Snapshot, seen: &Sighting, window: Option<&Window>) -> String {
     if window.is_some_and(|window| window.lists(seen.org.id) == Some(true)) {
         return "in the window now".to_string();
@@ -142,7 +146,7 @@ pub(super) fn seen_text(s: &Snapshot, seen: &Sighting, window: Option<&Window>) 
     text
 }
 
-/// What was seen of the orgs of one faction, so that silence is not read as "none".
+/// Says what was seen of the orgs of one faction, so that a reader does not take a gap for "none".
 fn coverage(s: &Snapshot, faction: &Faction, seen: &Sightings) -> String {
     let known = seen.of(faction.id).count();
     let mut text = match seen.last_window(faction.id) {
@@ -170,7 +174,7 @@ fn coverage(s: &Snapshot, faction: &Faction, seen: &Sightings) -> String {
     text
 }
 
-/// What an older mod does not write, or what could not be kept.
+/// Says what an older mod does not write, or what could not be kept.
 fn missing(s: &Snapshot, seen: &Sightings) -> Option<String> {
     let of_mod = s
         .other_orgs
@@ -198,7 +202,7 @@ impl<'a> Market<'a> {
         }
     }
 
-    /// Those that the player could give now.
+    /// Returns the orgs that the player could give.
     fn to_give(&self) -> Vec<Counted<'a>> {
         let window = self.window.as_ref();
         let is_refused = |org: &Org| window.and_then(|w| w.lists_own(org.id)) == Some(false);
@@ -208,8 +212,8 @@ impl<'a> Market<'a> {
             .collect()
     }
 
-    /// One org against one: whether they would take it, in a word, and whether the player loses
-    /// by the game's count. `None`: they would not.
+    /// Judges one org against one: whether they would take it, in a word, and whether the player
+    /// loses by the game's count. `None` if they would not take it.
     fn swap(
         &self,
         mine: &Counted<'a>,
@@ -250,7 +254,8 @@ impl<'a> Market<'a> {
         is_open.then_some((word, middle.players <= 0.0))
     }
 
-    /// The player's orgs for which they would give this one, the cheapest to the player first.
+    /// Returns the player's orgs for which they would give this one, the cheapest to the player
+    /// first.
     fn partners(&self, to_give: &[Counted<'a>], theirs: &Counted<'a>, seen: &'a Sighting) -> Value {
         let mut found: Vec<(bool, bool, f64, String)> = to_give
             .iter()
@@ -275,12 +280,12 @@ impl<'a> Market<'a> {
         }
     }
 
-    /// For a deal that is one org of theirs.
+    /// Returns the orgs that buy one org of theirs, for a deal that is only that org.
     pub fn orgs_for(&self, seen: &'a Sighting) -> Value {
         self.partners(&self.to_give(), &self.counted(&seen.org), seen)
     }
 
-    /// Theirs that can be counted, and that the open window does not leave out.
+    /// Returns their orgs that can be counted, and that the open window does not leave out.
     fn on_offer(&self) -> Vec<(&'a Sighting, Counted<'a>)> {
         let window = self.window.as_ref();
         let seen = self.seen.of(self.them.id);
@@ -290,7 +295,7 @@ impl<'a> Market<'a> {
             .collect()
     }
 
-    /// Which of theirs an org of the player's gets, the best for the player first.
+    /// Returns which of their orgs an org of the player gets, the best for the player first.
     fn got_for(&self, mine: &Counted<'a>, theirs: &[(&'a Sighting, Counted<'a>)]) -> Vec<String> {
         let mut found: Vec<(f64, String)> = theirs
             .iter()
@@ -305,12 +310,14 @@ impl<'a> Market<'a> {
         found.into_iter().map(|(_, text)| text).collect()
     }
 
-    /// For a deal that is one org of the player's.
+    /// Returns the orgs of theirs that one org of the player buys, for a deal that is only that
+    /// org.
     pub fn theirs_for(&self, mine: &'a Org) -> Vec<String> {
         self.got_for(&self.counted(mine), &self.on_offer())
     }
 
-    /// For the overview: theirs that serve the player most, and what the player's own get.
+    /// Returns, for the overview, the orgs of theirs that serve the player most, and what the
+    /// player's own get.
     pub fn their_orgs(&self) -> Value {
         let mut theirs = self.on_offer();
         // By the game's count for the player, which is mostly Administration.
@@ -357,7 +364,7 @@ impl<'a> Market<'a> {
 enum Wanted {
     All,
     Attribute(&'static str),
-    /// Of `monthly_income`.
+    /// A resource in `monthly_income`.
     Income(&'static str),
     Mining,
     Capacity,
@@ -386,7 +393,7 @@ impl Wanted {
         }
     }
 
-    /// How much of it the org has. 0: it does not fit.
+    /// Returns how much of it the org has, or 0 if the org does not fit.
     fn amount(&self, org: &Org) -> f64 {
         let of = |map: &Option<BTreeMap<String, f64>>, name: &str| {
             let value = map.as_ref().and_then(|map| map.get(name));
@@ -413,7 +420,7 @@ impl Wanted {
     }
 }
 
-/// `find`: who has an org with it, and which of the player's would buy it.
+/// Answers `find`: who has an org with it, and which of the player's would buy it.
 pub(super) fn find_orgs<'a>(
     s: &'a Snapshot,
     text: &str,

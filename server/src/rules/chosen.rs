@@ -1,5 +1,5 @@
 //! The tooltips and constants that `lookup_rules` shows, one by one, so that a
-//! game update adds nothing until someone has checked that it gives nothing away.
+//! game update cannot add one until someone has checked that it is not a spoiler.
 
 /// What the game puts in place of `{0}`, `{1}` and so on. Each was read from the
 /// method that shows the tooltip, named beside it.

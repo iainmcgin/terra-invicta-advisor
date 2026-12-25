@@ -49,7 +49,7 @@ namespace TerraInvictaAdvisor
             if (record != null) doc.Orgs.Add(record);
         }
 
-        // Of the market or the pool of the player. Null: left out, as in the two below.
+        // An org in the player's market or pool. Null, here and from HeldOrg and TheirPoolOrg: left out.
         internal static Org OwnOrg(TIFactionState player, TIOrgState org, string place, List<string> errors)
         {
             return ReadOrg(org, place, errors, (record, read) =>
@@ -70,7 +70,7 @@ namespace TerraInvictaAdvisor
             });
         }
 
-        // Of the pool of another faction.
+        // An org in the pool of another faction.
         internal static Org TheirPoolOrg(TIOrgState org, List<string> errors)
         {
             return ReadOrg(org, "pool", errors, (record, read) => { });

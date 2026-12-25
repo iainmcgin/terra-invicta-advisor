@@ -1,32 +1,36 @@
-//! What the answers of a faction in the trade window say of what is hidden.
+//! What the answers of a faction in the trade window tell about what is hidden.
 //!
 //! Each combination in `Market::cases` is asked for each deal that was on the table, with the
 //! stocks of that day. Those that agree with the answers count for more.
 
 use chrono::NaiveDate;
 
+use super::barriers::cannot_let_go;
+use super::cases::{Case, Hidden};
+use super::deal::{Deal, facts, resource};
+use super::market::Market;
 use super::model::{MOST_ORGS_MORE, OWN_ORG, OrgFacts, least_part, their_part};
-use super::{Case, Deal, Hidden, Market, cannot_let_go, facts, resource};
 use crate::contract::DealItem;
 use crate::history::answers::Answer;
 use crate::rounding::round1;
 use crate::trade_window::{COUNT, Standing, in_order};
 
-/// What they use a day is over 1.5 years, so it changes slowly. Their wants change with the story.
+/// The oldest answers that count, in days. What a faction uses a day is over 1.5 years, so it
+/// changes slowly, but its wants change with the story.
 const DAYS: i64 = 92;
-/// The newest. Each costs a price of every combination.
+/// The most answers that count, the newest first. Each needs a price from every combination.
 const MOST: usize = 60;
-/// A combination within this part of what they give is no miss: with three values for each hidden
-/// thing, none has a limit to the unit.
+/// The part of what they give by which a combination can be off without a miss. With three values
+/// for each hidden thing, none has a limit that is right to the unit.
 const SLACK: f64 = 0.1;
-/// Each miss more than the best has makes a combination count for half.
+/// The factor on the weight of a combination for each miss more than the best has.
 const A_MISS: f64 = 0.5;
-/// Below this it is left out: more than three misses.
+/// The weight below which a combination is left out: more than three misses.
 const LEAST_WEIGHT: f64 = 0.1;
 
 /// A deal that was on the table, as both sides count it.
 struct Table {
-    /// What they get, below 0 for what they give.
+    /// What they get of each resource, below 0 for what they give.
     come: [f64; COUNT],
     orgs: Vec<OrgFacts>,
     their_orgs: Vec<OrgFacts>,
@@ -56,7 +60,8 @@ impl Table {
         Some(table)
     }
 
-    /// Refused whatever it is worth, which says nothing of the price.
+    /// Returns whether a rule refuses the deal whatever it is worth. Its answer is then no evidence
+    /// of a price.
     fn is_barred(&self, at: &Standing) -> bool {
         let income = in_order(&at.their_income);
         let barred = cannot_let_go(&self.orgs, &self.their_orgs, &income, at.mission_control);
@@ -77,8 +82,10 @@ impl Case {
     }
 }
 
-/// Weighs `cases`, which are those of `now`, puts the one that agrees best first, and says what
-/// was used. There is always one left: they are compared with the best.
+/// Weighs `cases` by the answers, puts the one that agrees best first, and returns what was used.
+///
+/// `cases` are those of `now`. At least one is always left, because they are compared with the
+/// best.
 pub(super) fn learn(
     cases: &mut Vec<Case>,
     hidden: &Hidden,
@@ -110,7 +117,7 @@ pub(super) fn learn(
             then = Some((&answer.at, hidden.cases(&answer.at)));
         }
         let stocks_then = answer.at.their_stocks().len();
-        // Another number of combinations: an income that is known now was not then, or the reverse.
+        // The number of combinations differs if an income is known at only one of the two moments.
         let is_like = |(_, cases): &&(_, Vec<Case>)| cases.len() == stocks_then * misses.len();
         let Some((_, then)) = then.as_ref().filter(is_like) else {
             continue;
@@ -140,7 +147,8 @@ pub(super) fn learn(
     ))
 }
 
-/// Those that were given with all that the price depends on as it is now, the newest first.
+/// Returns the answers that were given with all that the price depends on as it is now, the newest
+/// first.
 pub(super) fn of_now<'a>(
     answers: &'a [Answer],
     now: &Standing,
@@ -154,16 +162,17 @@ pub(super) fn of_now<'a>(
 }
 
 impl Market<'_> {
-    /// An answer of today that settles `deal`: they refused no less for no more, or accepted no
-    /// more for no less. The orgs must be the same, since one that costs more than it brings makes
-    /// a deal worse.
+    /// Returns an answer of today that decides `deal`: they refused at least as much for at most as
+    /// much, or accepted at most as much for at least as much.
+    ///
+    /// The orgs must be the same, because one that costs more than it brings makes a deal worse.
     pub fn said(&self, deal: &Deal) -> Option<&Answer> {
         let mut said = self.said_now.iter().copied();
         said.find(|answer| settles(answer, deal))
     }
 }
 
-/// Resources, and the IDs of the orgs in order.
+/// The amount of each resource, and the IDs of the orgs in order.
 type Items = ([f64; COUNT], Vec<i64>);
 
 fn items_of(items: &[DealItem]) -> Items {
@@ -197,7 +206,7 @@ fn settles(answer: &Answer, deal: &Deal) -> bool {
     }
 }
 
-/// "20 Influence for 84 Money".
+/// Writes an answer such as "20 Influence for 84 Money".
 pub(super) fn in_words(answer: &Answer) -> String {
     let side = |items: &[DealItem]| -> String {
         let item = |item: &DealItem| match item.amount {

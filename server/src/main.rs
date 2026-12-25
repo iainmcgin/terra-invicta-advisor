@@ -37,7 +37,7 @@ struct Folders {
     state: Option<PathBuf>,
 }
 
-/// The folders of the command line, or the usual ones. The error says what to print.
+/// Returns the folders of the command line, or the usual ones. The error says what to print.
 fn folders(args: impl Iterator<Item = OsString>) -> Result<Folders, String> {
     let (data, game, state) = given(args).ok_or(USAGE)?;
     let data = data.or_else(places::data_folder).ok_or(USAGE)?;
@@ -51,7 +51,7 @@ fn folders(args: impl Iterator<Item = OsString>) -> Result<Folders, String> {
 
 type Given = (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>);
 
-/// The data, game and state folders, or `None` if the command line is not right.
+/// Returns the data, game and state folders, or `None` if the command line is not right.
 fn given(mut args: impl Iterator<Item = OsString>) -> Option<Given> {
     let (mut data, mut game, mut state) = (None, None, None);
     while let Some(flag) = args.next() {

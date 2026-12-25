@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use crate::contract::Councilor;
 use crate::orgs::compact;
 
-/// The councilor's record. An attribute point costs the same XP for each attribute.
+/// Returns the councilor's record with what XP can buy. An attribute point costs the same XP for
+/// each attribute.
 pub fn with_offers(councilor: &Councilor) -> Value {
     let mut record = json!(councilor);
     let Some(offers) = &councilor.augmentations else {

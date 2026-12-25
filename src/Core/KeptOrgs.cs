@@ -7,9 +7,9 @@ namespace TerraInvictaAdvisor.Core
     // reading them on every pass would take many frames each second.
     public sealed class KeptOrgs
     {
-        // An org goes into several documents, which the writer's thread has. It is never changed or looked into here:
-        // DocumentRepair can take a value that is no number out of it there. `unknown` then names the field in every
-        // document, and `errors` only in the first.
+        // An org goes into several documents, which the writer's thread owns. There DocumentRepair can take out a value
+        // that is not a finite number, so the main thread only passes the org on. `unknown` then names the field in
+        // every document, and `errors` only in the first.
         private readonly Dictionary<int, Org> orgs = new Dictionary<int, Org>();
         private readonly HashSet<int> complete = new HashSet<int>();
 

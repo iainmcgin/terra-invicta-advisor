@@ -142,7 +142,7 @@ namespace TerraInvictaAdvisor
             bool open = read.Required("paused", () => slot < AllSlots && player.ProjectAllowedInSlot(slot));
             if (read.Broken) return;
             record.Completed = read.Required("completed", () => (bool?)progress.completed);
-            // A repeatable one is available again, but its points here are those of the finished run.
+            // A repeatable project is available again, but its points here are those of the finished run.
             if (!open && record.Completed != false) return;
             // Paused ones are shown in the list from which the player picks (SelectableProjects).
             if (!open && !Reads.Holds(() => player.availableProjects.Contains(progress.projectTemplate))) return;

@@ -8,10 +8,10 @@ use crate::contract::{Federation, Nation, Odds, Snapshot};
 use crate::names::{Match, find as find_name, fold, is_part_of, long_name, matched};
 use crate::unidentified;
 
-/// More would fit any short text.
+/// The most nations that a name can fit. More would mean that it is any short text.
 const MOST_NATIONS: usize = 8;
 
-/// `query`, with the full name for a nation such as "USA", or why it can be no target.
+/// Returns `query`, with the full name for a nation such as "USA", or why it can be no target.
 pub(crate) fn meant(s: &Snapshot, o: Option<&Odds>, query: &str) -> Result<String, String> {
     let query = query.trim();
     if let (Some(o), Ok(number)) = (o, query.parse())
@@ -30,7 +30,7 @@ pub(crate) fn meant(s: &Snapshot, o: Option<&Odds>, query: &str) -> Result<Strin
     })
 }
 
-/// The federation of this name, or the European Union for "EU".
+/// Returns the federation of this name, or the European Union for "EU".
 pub(crate) fn federation<'a>(s: &'a Snapshot, query: &str) -> Option<&'a Federation> {
     let wanted = fold(query.trim());
     let name = if wanted == "eu" {
@@ -42,7 +42,7 @@ pub(crate) fn federation<'a>(s: &'a Snapshot, query: &str) -> Option<&'a Federat
     federations.find(|f| fold(&f.name) == name)
 }
 
-/// An error with the members, if `query` is a federation: no tool takes one for a nation.
+/// Returns an error with the members if `query` is a federation: no tool takes one for a nation.
 pub(crate) fn not_a_federation(s: &Snapshot, query: &str) -> Result<(), String> {
     let is_eu = fold(query.trim()) == "eu";
     if let Some(federation) = federation(s, query) {
@@ -59,7 +59,7 @@ pub(crate) fn not_a_federation(s: &Snapshot, query: &str) -> Result<(), String> 
     }
 }
 
-/// The nation that an argument names, or an explanation the advisor can act on.
+/// Returns the nation that an argument names, or an explanation that the advisor can act on.
 pub(crate) fn resolve_nation<'a>(s: &'a Snapshot, query: &str) -> Result<&'a Nation, String> {
     // A nation can have the name of a federation.
     match nation(s, query) {
@@ -71,8 +71,8 @@ pub(crate) fn resolve_nation<'a>(s: &'a Snapshot, query: &str) -> Result<&'a Nat
     }
 }
 
-/// For a name that no target has: the nations that it is a part of, such as "Korea", and that
-/// none of them is one. `None`: there are none.
+/// Explains a name that no target has: the nations that it is a part of, such as "Korea", and that
+/// none of them is one. `None` if there are none.
 pub(crate) fn only_part_of(s: &Snapshot, query: &str, computed: bool) -> Option<String> {
     if nation(s, query).is_some() {
         return None;
@@ -98,7 +98,7 @@ pub(crate) fn only_part_of(s: &Snapshot, query: &str, computed: bool) -> Option<
     ))
 }
 
-/// The nation with exactly this name, or a short one such as "UK".
+/// Returns the nation with exactly this name, or a short one such as "UK".
 pub(crate) fn nation<'a>(s: &'a Snapshot, query: &str) -> Option<&'a Nation> {
     let query = query.trim();
     let wanted = fold(query);
@@ -109,8 +109,8 @@ pub(crate) fn nation<'a>(s: &'a Snapshot, query: &str) -> Option<&'a Nation> {
     }
 }
 
-/// Whether a target of this name is the nation or something in it: "Kenya", "Kenya (Executive)",
-/// "Nairobi, Kenya" or "Unknown (Nairobi, Kenya)".
+/// Returns whether a target of this name is the nation or something in it: "Kenya", "Kenya
+/// (Executive)", "Nairobi, Kenya" or "Unknown (Nairobi, Kenya)".
 fn is_of(target: &str, nation: &str) -> bool {
     let (target, nation) = (fold(target), fold(nation));
     let target = target.as_str();
@@ -119,7 +119,7 @@ fn is_of(target: &str, nation: &str) -> bool {
     of(target) || inside.is_some_and(|(before, place)| of(before) || of(place))
 }
 
-/// Like `names::find`, for targets. An error is a refusal, to be given as it is.
+/// Finds a target, like `names::find`. An error is a refusal, to be given as it is.
 pub(crate) fn find<'a, T>(
     s: &Snapshot,
     o: &Odds,

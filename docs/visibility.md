@@ -83,7 +83,7 @@ faction.
 | `game_version` | `UnityEngine.Application.version` | `StartMenuController.Initialize` | none | `show` |
 | `session` | none, made by the mod | none needed | none | `show` |
 | `session_start_date` | `TITimeState.currentDateTime` in the first frame in which `GameControl.loadcycle100` is true after it was false; left out if the mod did not see that | `GeneralControlsController.Refresh` shows the current date | none | `show` |
-| `campaign_id` | a hash of `TIGlobalValuesState.realWorldCampaignStart`, the moment on the player's own clock when the campaign was made | no screen shows it, so only the hash is written | none | `show`: says nothing about the game |
+| `campaign_id` | a hash of `TIGlobalValuesState.realWorldCampaignStart`, the moment on the player's own clock when the campaign was made | no screen shows it, so only the hash is written | none | `show`: the hash only tells two campaigns apart |
 | `pass_start_date`, `game_date` | `TITimeState.Now()` | `GeneralControlsController.Refresh` shows the current date | none | `show` |
 | `player_faction` | `player.ID`, `player.displayNameCapitalized` | `FleetsScreenController.PopulatePermanentDropdowns` | none | `show` |
 | `mission_phase_active` | `TIMissionPhaseState.InMissionPhase()` | `GeneralControlsController.SetSpeedTooltipTrigger` / `CouncilorMissionCanvasController.SetMyCouncilorPanel` | none | `show` |
@@ -125,7 +125,7 @@ always sees their own values, but `GetIntel(player)` reaches the needed level on
   Influence, Operations, Boost, Water, Volatiles, Metals, NobleMetals and
   Fissiles. The panel shows Antimatter only when
   `TIEffectsState.CheckForAnyEffectInContext(Context.CanAmassAntimatter, faction)` is true, and
-  Exotics only when the same holds for `Context.CanAmassExotics`. Otherwise leave the key out and put
+  Exotics only when the same is true for `Context.CanAmassExotics`. Otherwise leave the key out and put
   `resources.Antimatter` or `resources.Exotics` in `unknown`. Never add
   Research, Projects or MissionControl: the panel does not show them as stocks.
 - **`resources` of another faction** are rounded as `ResourceReportString` shows them:
@@ -273,7 +273,7 @@ The player's own is `CouncilorMissionCanvasController.UpdateMyCouncilorPanel`.
   the screen does, and put `name` in `unknown`.
 - **`augmentations`**: `GetCandidateAugmentations` makes the list anew on every call, from
   the attributes below their maximum and the traits that the councilor can get or lose. It
-  draws nothing, so opening the panel fixes nothing that an export could reveal early.
+  works without a random draw. So opening the panel fixes nothing that an export could reveal early.
   **Never call `TICouncilorState.ApplyAugmentation`:** it buys the row. The assembly rules
   forbid it.
 - **What a trait does** is not exported. `lookup_template` reads it from the game's files,
@@ -285,14 +285,14 @@ The player's own is `CouncilorMissionCanvasController.UpdateMyCouncilorPanel`.
   `councilor.location`, or the export reveals where the councilor went.
 - **`attributes`, an estimate and a known value.** Without details the view can
   return a guess from the councilor's job, and the screen marks it as unknown.
-  `GetAttribute` gives no sign of which one it returned. Only
-  `HasIntelOnCouncilorDetails` tells them apart.
+  Only `HasIntelOnCouncilorDetails` tells them apart, because `GetAttribute` returns either one without
+  saying which.
 - **`attributes.Loyalty`** returns *apparent* loyalty without secrets. Export it as
   `ApparentLoyalty`. Add `Loyalty` only when `HasIntelOnCouncilorSecrets`, or the
   councilor is yours and `transparentLoyalty` is true. Otherwise put
   `attributes.Loyalty` in `unknown`.
 - **`traits`**: with basic data but not details, export the visible traits and put
-  `traits` in `unknown`, because there may be more.
+  `traits` in `unknown`, because there can be more.
 - **`missions`**: without details the view can return a guess from the job. Do not
   export it.
 - **`current_mission`** is `null` for a councilor with no mission. List it in
@@ -341,7 +341,7 @@ Once a hab is in the list, no screen applies a further intel check to these.
   `TISpaceFleetState.DetailsVisibleToFaction`: no method in the game calls it, and
   the screens list the ships of every known fleet.
 - **`destination`**: when the gate is false, write `null` and list `destination` in
-  `unknown`, **whether or not `transferAssigned` is true**. The screen does not tell
+  `unknown`, **whether `transferAssigned` is true or false**. The screen does not tell
   the player that another faction has planned a transfer, so the two cases must look
   the same. When the gate is true and there is no transfer, write `null` and leave
   `unknown` alone.
@@ -529,7 +529,7 @@ entries in the save. The mod exports at most the newest 30.
 | `text` | `TINotificationQueueState.panelSummaryQueue[Missions]`: `itemSummary` | `NotificationScreenController.SetSummaryLogReport` / `NotificationSummaryItemController.UpdateListItem` | `summaryLogFactions` contains the player, as in `UpdateSummaryLogReport` | `gate: item.summaryLogFactions.Contains(player)`; leave the entry out otherwise |
 | `date` | `dateTime` | the text begins with it | same | `gate:` as `text` |
 | `outcome` | `outcome` | `NewsFeedListItemController.UpdateListItem`; the text of a contested mission says it too | same | `gate:` as `text`; left out for `None` |
-| `report` | `notificationQueue`: `itemDetail` of the message with the same `templateName`, `itemSummary` and time; left out if several match and their texts differ | `NotificationScreenController.UpdateNewsFeed` | the message opened as an alert for the player | `gate:` as `text`, the template does not end in `_Permanent` (automated missions open no alert), and `message.alertFactions.Contains(player)` |
+| `report` | `notificationQueue`: `itemDetail` of the message with the same `templateName`, `itemSummary` and time; left out if several match and their texts differ | `NotificationScreenController.UpdateNewsFeed` | the message opened as an alert for the player | `gate:` as `text`, the template does not end in `_Permanent` (automated missions never open an alert), and `message.alertFactions.Contains(player)` |
 
 - **Both queues hold the messages of every faction.** `LogMissionOutcome` runs for each
   councilor's mission and is addressed to that councilor's faction, or for a turned one to the faction
@@ -593,7 +593,7 @@ shots of bombardments (templates that begin with `Rapid_`), and the newest 300 o
   `events[]` has no outcome.
 - **`report` is asked once.** `alertFactions` goes by the player's alert settings of now. Asked again later, it could give
   a report that the player never saw. For lines that are there in the first pass after a load, or after the mod was
-  turned on, the settings of their time are not known, so they get none.
+  turned on, the settings of their time are not known, so they are written without a report.
 - **`CouncilorSightings`** is a list of the same panel: `UpdateSummaryLogReport` treats all of them alike.
   `LogEnemyCouncilorLocationDetected` makes its text from `CouncilorView`, so a councilor that the player cannot
   identify is an unknown one there too.
@@ -615,21 +615,21 @@ All of this is from the disassembly of 1.0.65, not checked in the running game.
 
 - **Whose**: `Transactions` of the player's faction only. `AddToCurrentResource` adds a row for each change of that
   faction's stock, and the save keeps it. A new row removes the rows of its own label that are
-  older than 12 months, so those of a label that gets no new one stay longer.
+  older than 12 months. The rows of a label stay until it gets a new row.
 - **Known to the player**: each row is a change of a stock that the top bar shows to them all the time, mostly from their
-  own act. What the player may not know is *why* some stock changed: `Transfer to <faction>` and
+  own act. What the player might not know is *why* some stock changed: `Transfer to <faction>` and
   `Transfer from <faction>` name the other side. So the label is never written. `PaymentList.Reasons` turns the labels in
   the game's code into a fixed word, and everything else, those two included, is `other`.
 - **Other labels**: a mission's `dataName` is `mission`, the class of an operation is `operation`, and `Effect.…` is
   `effect`. A change without a label gets a number made from the call stack, and is `other`. The refund of a cancelled
   mission is one of those.
-- **Reading changes nothing**: `Transactions` is a public field, and so are `Resource`, `Amount` and `Date`.
+- **Reading leaves the game as it is**: `Transactions` is a public field, and so are `Resource`, `Amount` and `Date`.
 
 ### Trades
 
 All of this is from the disassembly of 1.0.65, not checked in the running game.
 
-- **The game sends no message for a trade**, so the mod compares the last look at the table before the window closed with
+- **The game never sends a message for a trade**, so the mod compares the last look at the table before the window closed with
   what is there after.
 - **The table after a trade is not the table that was traded.** `OnClickTradeButton` removes the window's listeners only
   after `ProcessTrade`. By then `OnResourcesUpdated` has lowered each amount to what the player has left (5 given of 8 says 3),
@@ -640,7 +640,7 @@ All of this is from the disassembly of 1.0.65, not checked in the running game.
 - **Made or cancelled**, the surest sign first (`Deals.Judge`):
   1. A new `Trade Debit` or `Trade Credit` row since the window opened: made. `ProcessTrade` carries out the whole deal at once.
   2. A treaty of the table that is in force and was not before: made.
-  3. The refund of the Contact mission at the moment of closing: cancelled. `DiplomacyClose` calls `CleanUpDiplomacy`, which
+  3. The refund of the Contact mission when the window closes: cancelled. `DiplomacyClose` calls `CleanUpDiplomacy`, which
      aborts the mission. `AbortMission` pays back `TIMissionState.resources`, as Influence without a label, so only a new row
      of exactly that amount counts. `CompletedTrade` does not pay back. For another faction's offer the refund and the
      price are theirs, and neither is read.
@@ -656,8 +656,8 @@ All of this is from the disassembly of 1.0.65, not checked in the running game.
   one's, and the old trade is told from the last look and the ledger.
 - **Can still be wrong**: another faction's offer with only orgs or habs, closed without a trade, if one of them goes to the
   other side for another reason within the same second.
-  And a trade of only orgs, habs or projects, made at the moment in which another mission of the same price is aborted: it is
-  then missing.
+  Also a trade of only orgs, habs or projects, made in the same moment as another mission of the same price is
+  aborted. That trade is then missing.
 - **Missed**: a window that opens and closes between two looks (about 1 second), or while the mod is off. Its
   resources are still in `payments`.
 
@@ -672,7 +672,7 @@ anywhere, nor counted.
 | `name`, `type` | `displayName(player)`, `objectiveType` | `SetSelectedObjectiveEntry` | unlocked | `show` |
 | `text` | `solutionUnresolved(player)` | `TIObjectiveTemplate.fullDescription` | unlocked, and `HasChildMilestone` is false | `show` |
 | the same | the same of each of `GetChildMilestones`, numbered, "(done)" after one whose milestone the player has | `TIObjectiveTemplate.fullParentMilestoneDescription`, which says "done" by colour | unlocked, and `HasChildMilestone` is true | `show` |
-| `needs` | the prerequisites of `targetProjectTemplate`, `targetTechTemplate` or the project of `targetHabModuleTemplate`, and that project | the red lines of `TIObjectiveTemplate.NeededTechsAndProjects` | as the first `text`; empty in the other form, which names none | `show` |
+| `needs` | the prerequisites of `targetProjectTemplate`, `targetTechTemplate` or the project of `targetHabModuleTemplate`, and that project | the red lines of `TIObjectiveTemplate.NeededTechsAndProjects` | as the first `text`; empty in the other form, which leaves the techs out | `show` |
 | `needs[].or` | `AltTechPrereq0`, `AltTechPrereq1` | "or ..." in the same lines | `IsEverAvailableToFaction(player)` for both | `show` |
 
 - **The story text is left out**, although the screen has it.
@@ -721,7 +721,7 @@ own councilors.
 - **`above_stock`**: one step more than the stock allows, where only the stock and not
   `MaxSliderSteps` ends the slider. The screen does not show this step until the player has the resource. Its chance
   comes from `SpendFormula` under the same condition and cut as `worked_out`, and the game is never asked for
-  it. Its price is `TIMissionCost_Bonus.GetCost(step)`, `2^(step - 1)` units, which reads no state of the campaign.
+  it. Its price is `TIMissionCost_Bonus.GetCost(step)`, `2^(step - 1)` units, which depends on the step alone.
   It is left out when the player cannot pay even the first step, because the formula needs two chances from the game.
 - **`targets_missing`** counts targets from the list the screen shows in full, so it
   does not reveal a hidden object.
@@ -816,7 +816,7 @@ the condition for its kind in "Kinds of selected things".
   - Each click on a row of either list or of the table, and each new amount, sets `touchedAIOffer`. Nothing but `Setup`
     takes it back, so a change that is undone still counts. Clear does not set it: `their_offer` stays true with an empty table, and
     `can_accept` is false.
-  - `OnResourcesUpdated` calls `OnValueChanged` for every row of a resource, also when the player did nothing. The offer then
+  - `OnResourcesUpdated` calls `OnValueChanged` for every row of a resource, also without any action of the player. The offer then
     counts as changed for the game too, and the button follows the value from then on.
 - **What a row does not say**: that the other faction agrees, or which of its orgs are not in the list and why.
 - **Every member is a field, or a getter that stores at most a template,** except for the orgs in `trade.offers`: for
@@ -910,7 +910,7 @@ the number of factions and the org limits. The dropdown has no such limit.
 
 `councilor.GetPossibleMissionList(true, true, true, null, false)`, as in
 `CouncilorMissionCanvasController.UpdateCouncilorActionBar`. The arguments mean: only
-missions that suit where the councilor is, sorted, none if detained, skip no org,
+missions that suit where the councilor is, sorted, none if detained, with every org,
 ignore planned orgs.
 
 The list includes missions whose button is disabled.
@@ -930,8 +930,8 @@ singleton or a per-frame result. These are not:
 |---|---|---|
 | `TISpaceFleetState.GetDisplayName(player)` | If the player has no name for the fleet, it makes one and stores it in `displayNameByFaction`, which is saved | Call it only when `displayNameByFaction` (private) already contains the player. `TIFactionState.SetIntel` adds the name when the fleet is first detected, so a known fleet normally has one. If it does not, write "Unknown" and put `name` in `unknown` |
 | `TISpaceFleetState.GetLocationDescription`, `TIUtilities.GetLocationString`, `CouncilorView.locationString`, `CouncilorView.currentMissionTargetDisplayName` | They call `GetDisplayName`, so the same thing when the place or target is a fleet | Do not call `GetLocationDescription`. For the others, check first whether the object is a fleet, and apply the rule for `GetDisplayName` |
-| `GetMonthlyIncome`, `GetYearlyIncome` | They recalculate a stale income and can raise `FactionResourcesUpdated` | Pass `true, true`. The cached value is then returned and nothing is written. A stale value is not exported: loading a save sets every stored income to 0 until the game refreshes it. Research is never marked clean, so a stored 0 counts as stale. A stale **mission control** income is `GetMaxMissionControl()`, which `GetYearlyIncome` would store: base income, orgs, control points, hab modules and one effect. It asks for no attribute, income or condition, and stores nothing |
-| `GetMissionControlUsage()` | It recalculates a stale total and can raise the same event | Read the `missionControlUsage` property. While its flag says stale, add up the three parts instead: `GetMissionControlRequirementFromShips()`, `GetMissionControlRequirementFromHabs(true)` and `GetMissionControlFromRefits()`. They store nothing but templates |
+| `GetMonthlyIncome`, `GetYearlyIncome` | They recalculate a stale income and can raise `FactionResourcesUpdated` | Pass `true, true`. The cached value is then returned and nothing is written. A stale value is not exported: loading a save sets every stored income to 0 until the game refreshes it. Research is never marked clean, so a stored 0 counts as stale. A stale **mission control** income is `GetMaxMissionControl()`, which `GetYearlyIncome` would store: base income, orgs, control points, hab modules and one effect. It never asks for an attribute, an income or a condition, and leaves the stored values as they are |
+| `GetMissionControlUsage()` | It recalculates a stale total and can raise the same event | Read the `missionControlUsage` property. While its flag says stale, add up the three parts instead: `GetMissionControlRequirementFromShips()`, `GetMissionControlRequirementFromHabs(true)` and `GetMissionControlFromRefits()`. They store only templates |
 | `GetSuccessChance`, for a mission with the modifier `SpaceSupportShortage`, `TargetBroke`, `TargetNegativeInfluence` or `AttackingForceSize`, **another faction's** totals | It calls `GetMonthlyIncome` and `GetYearlyIncome` without those arguments. The first read of a stale income or mission control usage stores the new value. At midnight the game refreshes what is still stale, and adds the income to that faction's stockpile. `FactionResourcesUpdated` does not reach the mission screen, which listens for the player's faction only. `CouncilGridController` listens for every faction, but returns unless it is the player's. `DiplomacyController`, the trade window, listens for every faction and does not check: `DiplomacyTableListItem.OnValueChanged` sets `touchedAIOffer`, as if the player had changed the offer. `MCBasedAlienHate` reads the saved `missionControlUsage` | **Accepted.** `CouncilorMissionCanvasController.FillOutTargetDropdown` makes the same call for every target as soon as the player picks a mission. `missionControlUsage` is saved, so a save can show the refreshed number. **Not while a trade is open:** the sweep waits while `TIPromptQueueState.ActivePlayerHasSaveBlockingPrompt()` is true. `PromptFactionContactMakeOffer` is in its list until the trade window closes, also while it is minimized. The game waits for the same list before it plans missions |
 | The same, **the player's own** totals | The event sets the spend slider to 0. `AttackingForceSize` asks for `DailyHabBoostShortage`, which reads Boost and all of `TIResourcesCost.spaceResources` | **Refused while stale.** The whole sweep waits until `dirtyResourcesTracker` (private) says that the player's Money, Influence, Boost, mission control and every space resource are clean, and `missionControlUsageDataDirty` (private) is false. The game's top bar refreshes them. No odds call asks for Research, Operations or Projects |
 | `GetValidTargets`, for a mission with the condition `SufficientMissionControl` | It reads the player's mission control income and usage, and can raise the same event | The same wait |
@@ -941,10 +941,10 @@ singleton or a per-frame result. These are not:
 | `CanProspectWithProbe(body, false)` | It stores each body that the player can explore in `cachedCanExplore` (private, not saved), and nothing takes one out again | **Accepted.** It stores only a true answer, and the Intel screen asks the same for every body when it opens. With `true` it would also build operations and costs: never pass that |
 | `OpVisibleToActor` of the probe and the platform, `EligibleforColonization` for an outpost | `EligibleforColonization` asks the same and stores the same | Accepted, as for `CanProspectWithProbe` |
 | `LaunchProbeOperation.EarthCost`, `TIHabModuleTemplate.CostFromEarth`, `.BoostCostFromEarth` | The orbit calculation stores a body's position for the current time in `globalPosition`, and the faction's construction modifiers for one frame | Accepted: caches with their time or frame beside them, which every moving object on the map fills. `new LaunchProbeOperation()` is **not** used: the constructor can add to the game's templates. The mod takes the operations from `OperationsManager.operationsLookup` |
-| `BoostCostFromEarth` of a mine (`mine_boost`) | `escapeVelocityforMining_kps(faction)` stores one value per body, not per faction, until the next load. At Luna a human faction gets a lower value than the aliens, and the first to ask settles it for all | **Accepted.** Not saved. The Intel screen's tooltip for Luna makes the same call with the same faction. If the mod asks first, the aliens' mine at Luna is cheaper than if they had asked first |
+| `BoostCostFromEarth` of a mine (`mine_boost`) | `escapeVelocityforMining_kps(faction)` stores one value per body, not per faction, until the next load. At Luna a human faction gets a lower value than the aliens, and the first to ask decides it for all | **Accepted.** Not saved. The Intel screen's tooltip for Luna makes the same call with the same faction. If the mod asks first, the aliens' mine at Luna is cheaper than if they had asked first |
 | `TIOrgState.get_adjustedIncomeMoney_month`, `get_adjustedIncomeResearch_month` | With a scenario rule `orgGlobalGDPSensitivity` or `orgGlobalResearchSensitivity` above 0, they store `cachedGlobalGDP` or `cachedGlobalResearch`. No template of the game sets either | Accepted: see "`GetSuccessChance`, through an income" |
 | `GetControlPointMaintenanceFreebieCap` | It reads the Persuasion, Command and Administration of each active councilor, so it can be the first to store them, as in the row for `TICouncilorState.GetAttribute` | **Accepted**, for the reason in that row. The top bar makes the same call |
-| `GetBaselineControlPointMaintenanceCost`, `ControlPointMaintenanceCost` | The first read stores `cachedGlobalGDP_CampaignStart` and `fixedPCGDPToRaiseBaseCPMaintenanceCostBy1`, which is saved | **Accepted**: both come from the start of the campaign and do not depend on who asks first. That holds only for the installed data. `get_globalGDP_CampaignStart` takes the claims with `initialOwner` that pass `TIBilateralTemplate.BilateralIsActive`, and a claim with a `projectUnlockName` passes only once some faction has done that project. None of the 1,089 such claims in `TIBilateralTemplate.json` has one. **Check this again after a game update.** The top bar reads them for the player's points |
+| `GetBaselineControlPointMaintenanceCost`, `ControlPointMaintenanceCost` | The first read stores `cachedGlobalGDP_CampaignStart` and `fixedPCGDPToRaiseBaseCPMaintenanceCostBy1`, which is saved | **Accepted**: both come from the start of the campaign and do not depend on who asks first. That is true only for the installed data. `get_globalGDP_CampaignStart` takes the claims with `initialOwner` that pass `TIBilateralTemplate.BilateralIsActive`, and a claim with a `projectUnlockName` passes only once some faction has done that project. None of the 1,089 such claims in `TIBilateralTemplate.json` has one. **Check this again after a game update.** The top bar reads them for the player's points |
 | `unrestRestState`, `GetMonthlyUnrestMovement` | The first read stores `cachedGlobalGDP_CampaignStart` and `fixedPCGDPToReduceUnrestBy1`, which is saved | **Accepted**, for the reason in the row for `ControlPointMaintenanceCost`: it is `globalGDP_CampaignStart` times a constant. The daily update of every nation and the nation panel read it too |
 | `InvestmentPointDirectPurchasePrice` | The same as `ControlPointMaintenanceCost`, which it calls. It also stores `TIGlobalConfig.requiredInvestmentPoints`, a table of the `priority_` settings | **Accepted**: the table holds settings only, and the campaign's own multiplier is applied after it is read |
 | `TIFactionState.GetTotalStat`, reached by `GetSuccessChance` through the modifiers `JointCouncilStat`, `OrgPoolDefense`, `JointControlPointStat`, `OwnedControlPoint` and `ExtractionDefense_JointCouncilStat` | It stores the sum of a council's attribute in `cachedTotalStats`. Only a trait, attribute or org change clears it. A councilor without active orgs who is detained, released, killed or dismissed does not, so the time of the first read can matter. `RollToAddProjectTrigger` reads the sums too | **Accepted.** The mission screen reads the same sums for every target as soon as the player picks a mission |
@@ -964,9 +964,9 @@ factions' missions on another thread, because that code uses the same stores.
 - `GetSuccessChance` does not. This was checked through every modifier that
   `TIMissionTemplate.json` uses.
 - `GetControlPointMaintenanceFreebieCap`, `GetBaselineControlPointMaintenanceCost` and
-  `ControlPointMaintenanceCost` do not. They also reach no income method and raise no event.
+  `ControlPointMaintenanceCost` do not. They also never reach an income method or raise an event.
 - `unrestRestState`, `GetMonthlyUnrestMovement`, `CanDirectInvest` and
-  `InvestmentPointDirectPurchasePrice` do not either, and raise no event.
+  `InvestmentPointDirectPurchasePrice` do not either, and never raise an event.
 - `GetValidTargets` can, for one kind of mission. `TIMissionCondition_VictoryCondition`
   can value fleets by simulated combat, and that code draws random numbers. Seven
   missions use it: `ResistWin`, `DestroyWin`, `AppeaseWin`, `EscapeWin`, `SubmitWin`,
@@ -980,14 +980,14 @@ factions' missions on another thread, because that code uses the same stores.
   `_fEducation`, `_fInequality` and `_fUnrest`. A mod or a game update that adds one breaks
   this, and no test would notice.
   One more condition, on the trait `Ethical`, has no type. It becomes the base class
-  `TICondition`, which always passes and draws nothing. After a game update, run
+  `TICondition`, which always passes without a draw. After a game update, run
   `tools/trait_conditions.py`.
 - **AI goals are checked on the way, and those checks do not draw.** `AI_AtWarWithFaction`, which an
   income also asks because of resources that factions send each other, calls `FindGoals` for
   `WarOnFaction`. It also reaches `FindGoals` for `TruceWithFaction`, through
   `FactionsGoToWar`, `FactionsGoToWarProgress` and `HasTruce`, and
   `WarOnFaction.ShouldDiscardGoal` takes the same path. `FindGoals` runs the discard checks only
-  on goals of the type asked for, and the checks of these two types draw nothing. Checks of
+  on goals of the type asked for, and the checks of these two types never draw. Checks of
   other goal types do draw; no path from the mod asks for one.
 - **A body's rotation is drawn once and saved.** 490 of the 495 bodies in `TISpaceBodyTemplate.json` have no
   `rotationOffset_Deg`. The first read of `TISpaceBodyState.rotationOffset_Deg` draws one into
@@ -1020,7 +1020,7 @@ What it leaves out, and why:
 |---|---|
 | Conditions of traits, except those that the game's trait data uses | `tools/trait_conditions.py` checks the data |
 | `TIMissionCondition_VictoryCondition` | the mod does not ask for the targets of such a mission |
-| `FindGoals`, where another method calls it | the note on AI goals. `WarOnFaction.ShouldDiscardGoal` and `TruceWithFaction.ShouldDiscardGoal`, run alone with `--without 'FindGoals$'`, draw nothing |
+| `FindGoals`, where another method calls it | the note on AI goals. `WarOnFaction.ShouldDiscardGoal` and `TruceWithFaction.ShouldDiscardGoal`, run alone with `--without 'FindGoals$'`, never draw |
 | Operations, except probe, platform and outpost | the mod takes only these three from `OperationsManager.operationsLookup` |
 | `rotationOffset_Deg` | the note on a body's rotation |
 
@@ -1038,6 +1038,6 @@ What it leaves out, and why:
 - It comes from reading compiled code for one installed version of the game. A game
   update can change any row.
 - Unity assets hold layouts and slider settings that the tools cannot read. A value set
-  by code could sit in a panel that is never visible, though none was found.
+  by code could be in a panel that is never visible, though none was found.
 - `tools/writes.py` does not see a call that comes back from a library, such as `Equals`
   from a `Dictionary`.

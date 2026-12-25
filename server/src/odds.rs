@@ -6,8 +6,7 @@ use std::slice;
 
 use serde_json::{Map, Value, json};
 
-use crate::campaign::player;
-use crate::campaign::resolve;
+use crate::campaign::{player, resolve};
 use crate::contract::{Entry, NotComputed, NotComputedSpendLevel, Odds, Ref, Snapshot};
 use crate::control_points;
 use crate::missions::{Member, NameOrId, Wanted, resolve_want, team};
@@ -25,8 +24,8 @@ pub(crate) const NOT_EVALUATED: &str = "The advisor does not evaluate this missi
     could draw from the game's random numbers, so the mod leaves it alone. Check it on the \
     mission screen.";
 
-/// Why odds are usually missing. A `not_computed` row does not say why, and can
-/// come from other causes too, so the text must not claim to know.
+/// Why odds are usually missing. A `not_computed` row has no reason, and can
+/// come from other causes too, so the text must leave the cause open.
 pub(crate) const WHY_NO_ODDS: &str = "usually because the sweep ran out of evaluations, or because the game \
     changed or a value could not be read while they were computed. The mission screen shows the \
     chance.";
@@ -35,7 +34,7 @@ pub(crate) const WHY_NO_ODDS: &str = "usually because the sweep ran out of evalu
 const RANKED: usize = 10;
 
 /// The odds of one of the player's councilors succeeding at a mission: those
-/// against `target`, or else the best targets.
+/// against `target`, or else those with the highest chance.
 pub fn evaluate_mission(
     s: &Snapshot,
     o: &Odds,
@@ -47,13 +46,26 @@ pub fn evaluate_mission(
     if o.session != s.session {
         return Err(DIFFERENT_SESSION.to_string());
     }
-    let (councilor, mission) = match (councilor, mission, target) {
-        (Some(councilor), Some(mission), _) => (find_councilor(s, councilor)?, mission),
-        (None, Some(mission), Some(target)) => return by_councilor(s, o, mission, target, lookup),
-        (None, Some(mission), None) => return overview::of_mission(s, o, mission, lookup),
-        (Some(councilor), None, None) => return overview::of_councilor(s, o, councilor),
-        (_, None, _) => return Err(overview::choices(s, o)),
-    };
+    match (councilor, mission, target) {
+        (Some(councilor), Some(mission), _) => by_target(s, o, councilor, mission, target, lookup),
+        (None, Some(mission), Some(target)) => by_councilor(s, o, mission, target, lookup),
+        (None, Some(mission), None) => overview::of_mission(s, o, mission, lookup),
+        (Some(councilor), None, None) => overview::of_councilor(s, o, councilor),
+        (_, None, _) => Err(overview::choices(s, o)),
+    }
+}
+
+/// The odds of one councilor at one mission: against `target`, or against those with the highest
+/// chance.
+fn by_target(
+    s: &Snapshot,
+    o: &Odds,
+    councilor: &str,
+    mission: &str,
+    target: Option<&str>,
+    lookup: Lookup,
+) -> Result<Value, String> {
+    let councilor = find_councilor(s, councilor)?;
     let Mission {
         data_name: mission,
         name: mission_name,
@@ -67,16 +79,9 @@ pub fn evaluate_mission(
         "mission_name": mission_name,
     });
     about_the_odds(&mut answer, s, o);
-    if coverage == Coverage::Skipped {
+    if let Some(note) = coverage.why_no_odds() {
         answer["evaluated"] = json!(false);
-        answer["note"] = json!(NOT_EVALUATED);
-        return Ok(answer);
-    }
-    if coverage == Coverage::NotComputed {
-        answer["evaluated"] = json!(false);
-        answer["note"] = json!(format!(
-            "No odds are available for this mission, {WHY_NO_ODDS}"
-        ));
+        answer["note"] = json!(note);
         return Ok(answer);
     }
 
@@ -90,50 +95,14 @@ pub fn evaluate_mission(
     let Some(first) = entries.first() else {
         return Err(format!("There are no odds for {mission}."));
     };
-    answer["certain"] = json!(first.certain);
-    answer["resource"] = json!(resource(first));
-    if first.certain {
-        answer["spend"] = json!(first.chances.first().map(|c| c.spend));
-    }
+    about_the_cost(&mut answer, first);
 
     let missing: Vec<&NotComputed> = o
         .not_computed
         .iter()
         .filter(|n| n.councilor.id == councilor.id && n.mission == mission)
         .collect();
-    let note = control_points::note(&mission);
-    if control_points::gains_a_point(&mission) || note.is_some() {
-        answer["control_point_budget"] = control_points::budget(s);
-    }
-    if let Some(note) = note {
-        answer["control_point_note"] = json!(note);
-    }
-    let own = |target: &Ref| s.councilors.iter().any(|c| c.is_mine && c.id == target.id);
-    let with_control_points = |target: &Ref, mut row: Value| {
-        let fields = control_points::after_success(s, &mission, target);
-        if let Some((row, fields)) = row.as_object_mut().zip(fields) {
-            row.extend(fields);
-        }
-        unidentified(&mut row, s, o, target);
-        row
-    };
-
-    // One number for each target: what a success costs, or what it can cost at most if that
-    // is the first that is above capacity. A Coup has both, since it can bring many points.
-    let in_ranking = |target: &Ref, row: Value| {
-        let mut row = with_control_points(target, row);
-        if let Some(fields) = row.as_object_mut() {
-            let lost = fields.contains_key(control_points::EXTRA);
-            fields.retain(|name, _| {
-                !name.starts_with("control_point_use")
-                    && !(lost
-                        && mission != "Coup"
-                        && name == "extra_influence_lost_a_month_at_most")
-            });
-        }
-        row
-    };
-
+    about_control_points(&mut answer, s, &mission);
     if !missing.is_empty() {
         answer["not_computed"] = missing
             .iter()
@@ -158,48 +127,101 @@ pub fn evaluate_mission(
             &councilor.name,
             query,
         )?;
-        answer["target"] = json!(entry.target);
-        if !first.certain {
-            answer["chances"] = json!(entry.chances);
-            if steps::above_stock(entry).is_some() {
-                answer["above_stock"] = json!(ABOVE_STOCK);
-            }
-        }
-        answer = with_control_points(&entry.target, answer);
+        add_target(&mut answer, entry);
+        answer = with_control_points(s, o, &mission, &entry.target, answer);
     } else if first.certain {
         let targets = entries.iter().map(|e| &e.target).collect();
         certain_targets(s, targets, &mut answer, |target| {
-            with_control_points(target, json!(target))
+            with_control_points(s, o, &mission, target, json!(target))
         });
     } else {
-        // A failed read may have dropped a target without leaving a row.
-        let complete_at =
-            |level| o.errors.is_empty() && missing.iter().all(|n| n.spend_level != level);
-        answer["zero_spend"] = ranking(
-            complete_at(NotComputedSpendLevel::Zero),
-            entries.iter().filter_map(|e| {
-                let at_zero = e.chances.iter().find(|c| c.spend == 0.0)?;
-                Some((&e.target, at_zero.spend, at_zero.chance))
-            }),
-            own,
-            in_ranking,
-        );
-        // The largest computed spend, which in an incomplete sweep may be
-        // below the maximum. Each row states it.
-        answer["max_spend"] = ranking(
-            complete_at(NotComputedSpendLevel::Max),
-            entries.iter().filter_map(|e| {
-                let at_most = steps::payable(e).next_back()?;
-                Some((&e.target, at_most.spend, at_most.chance))
-            }),
-            own,
-            in_ranking,
-        );
-        if answer["max_spend"] == answer["zero_spend"] {
-            answer["max_spend"] = json!("The same as `zero_spend`.");
-        }
+        add_rankings(s, o, &mission, &entries, &missing, &mut answer);
     }
     Ok(answer)
+}
+
+/// Adds one target, with its chances at every spend unless the mission always succeeds.
+fn add_target(answer: &mut Value, entry: &Entry) {
+    answer["target"] = json!(entry.target);
+    if !entry.certain {
+        answer["chances"] = json!(entry.chances);
+        if steps::above_stock(entry).is_some() {
+            answer["above_stock"] = json!(ABOVE_STOCK);
+        }
+    }
+}
+
+/// `row` with what success against `target` does to the control point budget, and the number of a
+/// target that is not identified.
+fn with_control_points(
+    s: &Snapshot,
+    o: &Odds,
+    mission: &str,
+    target: &Ref,
+    mut row: Value,
+) -> Value {
+    let fields = control_points::after_success(s, mission, target);
+    if let Some((row, fields)) = row.as_object_mut().zip(fields) {
+        row.extend(fields);
+    }
+    unidentified(&mut row, s, o, target);
+    row
+}
+
+/// Adds the targets with the highest chance: without a spend, and at the largest one.
+fn add_rankings(
+    s: &Snapshot,
+    o: &Odds,
+    mission: &str,
+    entries: &[&Entry],
+    missing: &[&NotComputed],
+    answer: &mut Value,
+) {
+    // One number for each target: what a success costs, or what it can cost at most if that
+    // is the first that is above capacity. A Coup has both, since it can bring many points.
+    let finish = |target: &Ref, row: Value| {
+        let mut row = with_control_points(s, o, mission, target, row);
+        if let Some(fields) = row.as_object_mut() {
+            let lost = fields.contains_key(control_points::EXTRA);
+            fields.retain(|name, _| {
+                !name.starts_with("control_point_use")
+                    && !(lost
+                        && mission != "Coup"
+                        && name == "extra_influence_lost_a_month_at_most")
+            });
+        }
+        row
+    };
+    // A failed read can drop a target without leaving a row.
+    let complete_at = |level| o.errors.is_empty() && missing.iter().all(|n| n.spend_level != level);
+    answer["zero_spend"] = ranking(
+        complete_at(NotComputedSpendLevel::Zero),
+        entries.iter().filter_map(|e| {
+            let at_zero = e.chances.iter().find(|c| c.spend == 0.0)?;
+            Some((&e.target, at_zero.spend, at_zero.chance))
+        }),
+        |target| is_own(s, target),
+        finish,
+    );
+    // The largest computed spend, which in an incomplete sweep can be
+    // below the maximum. Each row states it.
+    answer["max_spend"] = ranking(
+        complete_at(NotComputedSpendLevel::Max),
+        entries.iter().filter_map(|e| {
+            let at_most = steps::payable(e).next_back()?;
+            Some((&e.target, at_most.spend, at_most.chance))
+        }),
+        |target| is_own(s, target),
+        finish,
+    );
+    if answer["max_spend"] == answer["zero_spend"] {
+        answer["max_spend"] = json!("The same as `zero_spend`.");
+    }
+}
+
+/// Whether the target is one of the player's councilors.
+fn is_own(s: &Snapshot, target: &Ref) -> bool {
+    s.councilors.iter().any(|c| c.is_mine && c.id == target.id)
 }
 
 /// The targets of a mission that always succeeds, those in the player's nations first. One such as
@@ -255,6 +277,7 @@ fn by_councilor(
         return Err(with_errors(o, format!("{}: {why}", want.mission_name)));
     }
     let target = want.target.ok_or("Name a `target`.")?;
+    let mission = (want.mission.as_str(), want.mission_name.as_str());
     let (mut found, mut without) = (Vec::new(), Map::new());
     for member in &team {
         let of_mission =
@@ -263,7 +286,6 @@ fn by_councilor(
         match entries.clone().find(|e| e.target.id == target.id) {
             Some(entry) => found.push((member, entry)),
             None => {
-                let mission = (want.mission.as_str(), want.mission_name.as_str());
                 let why = match entries.next() {
                     None => no_odds::why(s, o, member.record, mission, lookup),
                     Some(_) if o.errors.is_empty() && o.complete => {
@@ -283,80 +305,78 @@ fn by_councilor(
     });
     about_the_odds(&mut answer, s, o);
     let first = found.first().ok_or("There are no odds for it.")?.1;
-    answer["certain"] = json!(first.certain);
-    answer["resource"] = json!(resource(first));
+    about_the_cost(&mut answer, first);
     if first.certain {
-        answer["spend"] = json!(first.chances.first().map(|c| c.spend));
         let rows = found.iter().map(|(member, _)| row_of(member));
         answer["councilors"] = rows.collect();
     } else {
-        let mut spends: Vec<f64> = Vec::new();
-        for (_, entry) in &found {
-            spends.extend(steps::payable(entry).map(|c| c.spend));
-        }
-        spends.sort_by(f64::total_cmp);
-        spends.dedup();
-        let at = |entry: &Entry, spend: f64| {
-            let mut chances = steps::payable(entry);
-            chances.find(|c| c.spend == spend).map(|c| c.chance)
-        };
-        // Compared where all have a chance, the highest such spend first.
-        let common: Vec<f64> = spends
-            .iter()
-            .rev()
-            .copied()
-            .filter(|spend| found.iter().all(|(_, e)| at(e, *spend).is_some()))
-            .collect();
-        let best = |entry: &Entry| {
-            let chances = steps::payable(entry).map(|c| c.chance);
-            chances.fold(0.0, f64::max)
-        };
-        found.sort_by(|(a, x), (b, y)| {
-            let by_spend = common
-                .iter()
-                .map(|spend| at(y, *spend).partial_cmp(&at(x, *spend)));
-            let order = by_spend.flatten().find(|order| order.is_ne());
-            order
-                .unwrap_or_else(|| best(y).total_cmp(&best(x)))
-                .then_with(|| a.name().cmp(b.name()))
-        });
-        let rows = found.iter().map(|(member, entry)| {
-            let mut row = row_of(member);
-            let chances = spends.iter().map(|spend| at(entry, *spend));
-            row["chances"] = json!(chances.collect::<Vec<_>>());
-            if let Some(next) = steps::above_stock(entry) {
-                row["above_stock"] = json!({ "spend": next.spend, "chance": next.chance });
-            }
-            row
-        });
-        answer["councilors"] = rows.collect();
-        if found.iter().any(|(_, e)| steps::above_stock(e).is_some()) {
-            answer["above_stock"] = json!(ABOVE_STOCK);
-        }
-        answer["spends"] = json!(spends);
-        answer["sorted_by"] = json!(match common.first() {
-            Some(spend) => format!("the chance at a spend of {spend}, the best first"),
-            None => "the best chance at any spend".to_string(),
-        });
-        if spends.iter().any(|spend| !common.contains(spend)) {
-            answer["null_chance"] = json!("Not in the odds at this spend, so not known.");
-        }
+        compare(found, &mut answer);
     }
     if !without.is_empty() {
         answer["without_odds"] = without.into();
     }
-    if let Some(note) = control_points::note(&want.mission) {
-        answer["control_point_note"] = json!(note);
-    }
-    if control_points::gains_a_point(&want.mission) || answer.get("control_point_note").is_some() {
-        answer["control_point_budget"] = control_points::budget(s);
-    }
+    about_control_points(&mut answer, s, &want.mission);
     let fields = control_points::after_success(s, &want.mission, &target);
     if let Some((answer, fields)) = answer.as_object_mut().zip(fields) {
         answer.extend(fields);
     }
     unidentified(&mut answer, s, o, &target);
     Ok(answer)
+}
+
+/// Adds the chances of several councilors at the same spends, the best councilor first.
+fn compare(mut found: Vec<(&Member, &Entry)>, answer: &mut Value) {
+    let mut spends: Vec<f64> = Vec::new();
+    for (_, entry) in &found {
+        spends.extend(steps::payable(entry).map(|c| c.spend));
+    }
+    spends.sort_by(f64::total_cmp);
+    spends.dedup();
+    let at = |entry: &Entry, spend: f64| {
+        let mut chances = steps::payable(entry);
+        chances.find(|c| c.spend == spend).map(|c| c.chance)
+    };
+    // Compared where all have a chance, the highest such spend first.
+    let common: Vec<f64> = spends
+        .iter()
+        .rev()
+        .copied()
+        .filter(|spend| found.iter().all(|(_, e)| at(e, *spend).is_some()))
+        .collect();
+    let best = |entry: &Entry| {
+        let chances = steps::payable(entry).map(|c| c.chance);
+        chances.fold(0.0, f64::max)
+    };
+    found.sort_by(|(a, x), (b, y)| {
+        let by_spend = common
+            .iter()
+            .map(|spend| at(y, *spend).partial_cmp(&at(x, *spend)));
+        let order = by_spend.flatten().find(|order| order.is_ne());
+        order
+            .unwrap_or_else(|| best(y).total_cmp(&best(x)))
+            .then_with(|| a.name().cmp(b.name()))
+    });
+    let rows = found.iter().map(|(member, entry)| {
+        let mut row = row_of(member);
+        let chances = spends.iter().map(|spend| at(entry, *spend));
+        row["chances"] = json!(chances.collect::<Vec<_>>());
+        if let Some(next) = steps::above_stock(entry) {
+            row["above_stock"] = json!({ "spend": next.spend, "chance": next.chance });
+        }
+        row
+    });
+    answer["councilors"] = rows.collect();
+    if found.iter().any(|(_, e)| steps::above_stock(e).is_some()) {
+        answer["above_stock"] = json!(ABOVE_STOCK);
+    }
+    answer["spends"] = json!(spends);
+    answer["sorted_by"] = json!(match common.first() {
+        Some(spend) => format!("the chance at a spend of {spend}, the best first"),
+        None => "the best chance at any spend".to_string(),
+    });
+    if spends.iter().any(|spend| !common.contains(spend)) {
+        answer["null_chance"] = json!("Not in the odds at this spend, so not known.");
+    }
 }
 
 /// The number of an unidentified councilor in `get_councilors`, if it is certain.
@@ -378,12 +398,27 @@ fn row_of(member: &Member) -> Value {
     row
 }
 
-fn resource(entry: &Entry) -> &str {
+/// The cost of a mission, from any of its entries.
+fn about_the_cost(answer: &mut Value, entry: &Entry) {
     let resource = entry.resource.as_deref();
-    resource.unwrap_or("none: this mission is free")
+    answer["certain"] = json!(entry.certain);
+    answer["resource"] = json!(resource.unwrap_or("none: this mission is free"));
+    if entry.certain {
+        answer["spend"] = json!(entry.chances.first().map(|c| c.spend));
+    }
 }
 
-/// From when the odds are, and what may be wrong with them.
+fn about_control_points(answer: &mut Value, s: &Snapshot, mission: &str) {
+    let note = control_points::note(mission);
+    if control_points::gains_a_point(mission) || note.is_some() {
+        answer["control_point_budget"] = control_points::budget(s);
+    }
+    if let Some(note) = note {
+        answer["control_point_note"] = json!(note);
+    }
+}
+
+/// From when the odds are, and what can be wrong with them.
 fn about_the_odds(answer: &mut Value, s: &Snapshot, o: &Odds) {
     answer["odds_game_date"] = json!(o.game_date.to_string());
     if let Some(warning) = date_warning(s, o) {
@@ -397,8 +432,8 @@ fn about_the_odds(answer: &mut Value, s: &Snapshot, o: &Odds) {
 
 const ALIEN_ACTIVITY: &str = "InvestigateAlienActivity";
 
-/// `message` with the reason, if `mission` is Investigate Alien Activity and the game offered
-/// no target for it.
+/// `message` with the reason, if `mission` is Investigate Alien Activity and the game did not
+/// offer a target for it.
 pub(crate) fn explain_no_site(s: &Snapshot, o: &Odds, mission: &str, message: String) -> String {
     let wanted = fold(mission).replace(' ', "");
     let about_it = wanted.len() > 10 && fold(ALIEN_ACTIVITY).contains(&wanted);
@@ -408,8 +443,8 @@ pub(crate) fn explain_no_site(s: &Snapshot, o: &Odds, mission: &str, message: St
     }
 }
 
-/// A line that Investigate Alien Activity has no target now, if whole odds prove it: a
-/// councilor has the mission, and the game offered no target for it.
+/// A line that Investigate Alien Activity has no target now, if whole odds prove it. A councilor
+/// must have the mission, and the game must not have offered a target for it.
 pub(crate) fn no_alien_site(s: &Snapshot, o: &Odds) -> Option<String> {
     let has = |name: &str| name == "Investigate Alien Activity";
     let somebody = s
@@ -445,7 +480,7 @@ pub(crate) fn date_warning(s: &Snapshot, o: &Odds) -> Option<String> {
     })
 }
 
-/// The best of the (target, spend, chance) rows, best first, and how many
+/// The first of the (target, spend, chance) rows by descending chance, and how many
 /// there were to choose from. The `last` ones, the player's own councilors, come after all
 /// others. `finish` completes each row that is shown.
 fn ranking<'a>(
@@ -517,15 +552,20 @@ enum Coverage {
     Skipped,
 }
 
-/// The mission `query` names, among those the sweep listed for this councilor:
-/// with odds, without them or skipped.
-fn find_mission(
-    s: &Snapshot,
-    o: &Odds,
-    councilor: &Ref,
-    query: &str,
-    lookup: Lookup,
-) -> Result<Mission, String> {
+impl Coverage {
+    fn why_no_odds(self) -> Option<String> {
+        match self {
+            Self::Odds => None,
+            Self::NotComputed => Some(format!(
+                "No odds are available for this mission, {WHY_NO_ODDS}"
+            )),
+            Self::Skipped => Some(NOT_EVALUATED.to_string()),
+        }
+    }
+}
+
+/// The missions that the sweep listed for a councilor, each once.
+fn listed_missions(o: &Odds, councilor: &Ref) -> Vec<Mission> {
     let computed = o
         .entries
         .iter()
@@ -551,7 +591,19 @@ fn find_mission(
             });
         }
     }
+    missions
+}
 
+/// The mission `query` names, among those the sweep listed for this councilor:
+/// with odds, without them or skipped.
+fn find_mission(
+    s: &Snapshot,
+    o: &Odds,
+    councilor: &Ref,
+    query: &str,
+    lookup: Lookup,
+) -> Result<Mission, String> {
+    let missions = listed_missions(o, councilor);
     let wanted = query.trim();
     let matched: Vec<&Mission> = match missions
         .iter()
@@ -629,7 +681,7 @@ fn unmatched_mission(
             .collect();
         names.join(", ")
     };
-    // The mission may be one the councilor has but the sweep left out.
+    // The mission can be one that the councilor has but the sweep left out.
     let own = s.councilors.iter().find(|c| c.id == councilor.id);
     let listed: &[String] = own.and_then(|c| c.missions.as_deref()).unwrap_or_default();
     let mut message = match (find(listed, query, |_| i64::MIN, String::as_str), own) {
@@ -715,7 +767,7 @@ fn find_target<'a>(
     Err(with_errors(o, message))
 }
 
-/// Adds the sweep's failed reads to a refusal, as they may be its cause.
+/// Adds the sweep's failed reads to a refusal, because they can be its cause.
 fn with_errors(o: &Odds, mut message: String) -> String {
     if !o.errors.is_empty() {
         message.push_str(&format!(" Errors in the sweep: {}.", o.errors.join("; ")));

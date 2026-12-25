@@ -11,8 +11,8 @@ use crate::mod_version;
 use crate::names::fold;
 use crate::rounding::round2;
 
-/// Stands where a number is missing. A mod older than these fields does not
-/// write them, and silence would read as "no problem".
+/// Stands where a number is missing. A mod older than these fields omits them, and silence would
+/// read as "no problem".
 const NOT_KNOWN: &str = "not known: ask the player";
 
 /// The one name for what something costs in Influence a month on top of today's loss. What is
@@ -21,7 +21,7 @@ pub(crate) const EXTRA: &str = "extra_influence_lost_a_month";
 
 /// What a mission does to the budget beyond the numbers for each target.
 /// `TIMissionEffect_Coup.ApplyEffect` passes 1 point, or 2 for a critical success,
-/// but first `TINationState.GrantControlPointsToUnrestingFactions` hands out others.
+/// but first `TINationState.GrantControlPointsToUnrestingFactions` gives others.
 /// `TIMissionEffect_IncreaseUnrest.ApplyEffect` can cause a revolution or a
 /// secession, and both call it too.
 pub(crate) fn note(mission: &str) -> Option<&'static str> {
@@ -90,7 +90,7 @@ pub(crate) fn gains_a_point(mission: &str) -> bool {
 }
 
 /// The fields that say what success of `mission` against `target` does to the
-/// budget. `None` for a mission that gains no control point.
+/// budget. `None` for a mission that does not gain a control point.
 pub(crate) fn after_success(
     s: &Snapshot,
     mission: &str,
@@ -149,7 +149,7 @@ pub(crate) fn after_success(
 }
 
 /// `after_success` in short: ", uses 18.2 capacity and 3.1 extra Influence a month". Empty for a
-/// mission that gains no point, or if the cost is not known.
+/// mission that does not gain a point, or if the cost is not known.
 pub(crate) fn in_words(s: &Snapshot, mission: &str, target: &Ref) -> String {
     let nation = nation_of(s, mission, target).filter(|_| gains_a_point(mission));
     let Some(cost) = nation.and_then(|n| n.control_point_cost) else {
@@ -170,55 +170,92 @@ pub(crate) enum Standing {
     NotKnown,
 }
 
+/// How the missions of a plan can end: an index into `Gain::points`.
+#[derive(Clone, Copy)]
+enum Outcome {
+    Success,
+    CriticalSuccess,
+    /// As in `note`.
+    AtMost,
+}
+
+/// The points that a plan gains in one nation.
+struct Gain<'a> {
+    nation: &'a Nation,
+    points: [usize; 3],
+}
+
+/// The points that a plan gains.
+struct Gains<'a> {
+    nations: BTreeMap<i64, Gain<'a>>,
+    /// Where a point is gained, but what it uses is not known.
+    without_cost: BTreeSet<&'a str>,
+    has_coup: bool,
+}
+
+impl<'a> Gains<'a> {
+    fn new(s: &'a Snapshot, missions: &[(&str, &'a Ref)]) -> Self {
+        let mut gains = Self {
+            nations: BTreeMap::new(),
+            without_cost: BTreeSet::new(),
+            has_coup: false,
+        };
+        let gaining = |(mission, target): &&(&str, &Ref)| {
+            gains_a_point(mission) && !already_mine(s, mission, target)
+        };
+        for (mission, target) in missions.iter().filter(gaining) {
+            let is_coup = *mission == "Coup";
+            gains.has_coup |= is_coup;
+            let Some(nation) = nation_of(s, mission, target) else {
+                gains.without_cost.insert(&target.name);
+                continue;
+            };
+            if nation.control_point_cost.is_none() {
+                gains.without_cost.insert(&nation.name);
+                continue;
+            }
+            let gain = gains.nations.entry(nation.id).or_insert(Gain {
+                nation,
+                points: [0; 3],
+            });
+            let open = nation.control_points.iter().filter(|p| !is_mine(s, p));
+            let open = open.count();
+            let more = if is_coup { [1, 2, open] } else { [1; 3] };
+            for (points, more) in gain.points.iter_mut().zip(more) {
+                // Missions in one nation cannot gain more than the player lacks there.
+                *points = (*points + more).min(open);
+            }
+        }
+        gains
+    }
+
+    /// Whether what each gained point uses is known.
+    fn all_known(&self) -> bool {
+        self.without_cost.is_empty()
+    }
+
+    /// The capacity that the points use, of those where it is known.
+    fn uses(&self, outcome: Outcome) -> f64 {
+        let costs = self.nations.values().map(|gain| {
+            let cost = gain.nation.control_point_cost.unwrap_or(0.0);
+            cost * gain.points[outcome as usize] as f64
+        });
+        costs.sum()
+    }
+}
+
 /// What the missions of a plan do to the budget together, if all succeed. Each
 /// is a mission's dataName and its target.
 ///
 /// The warning is for `check_plan`. Elsewhere `in_numbers` takes it away.
 pub(crate) fn after_all(s: &Snapshot, missions: &[(&str, &Ref)]) -> (Standing, Map<String, Value>) {
-    /// Points gained in one nation: on success, on critical success, at most.
-    struct Gain<'a> {
-        nation: &'a Nation,
-        points: [usize; 3],
-    }
-    let mut gains: BTreeMap<i64, Gain> = BTreeMap::new();
-    let mut without_cost: BTreeSet<&str> = BTreeSet::new();
-    let mut coup = false;
-    let gaining = |(mission, target): &&(&str, &Ref)| {
-        gains_a_point(mission) && !already_mine(s, mission, target)
-    };
-    for (mission, target) in missions.iter().filter(gaining) {
-        let is_coup = *mission == "Coup";
-        coup |= is_coup;
-        let Some(nation) = nation_of(s, mission, target) else {
-            without_cost.insert(&target.name);
-            continue;
-        };
-        if nation.control_point_cost.is_none() {
-            without_cost.insert(&nation.name);
-            continue;
-        }
-        let gain = gains.entry(nation.id).or_insert(Gain {
-            nation,
-            points: [0; 3],
-        });
-        let open = nation.control_points.iter().filter(|p| !is_mine(s, p));
-        let open = open.count();
-        let more = if is_coup { [1, 2, open] } else { [1; 3] };
-        for (points, more) in gain.points.iter_mut().zip(more) {
-            // Missions in one nation cannot gain more than the player lacks there.
-            *points = (*points + more).min(open);
-        }
-    }
-    let added = |outcome: usize| -> f64 {
-        let costs = gains.values().map(|gain| {
-            gain.nation.control_point_cost.unwrap_or(0.0) * gain.points[outcome] as f64
-        });
-        costs.sum()
-    };
+    let gains = Gains::new(s, missions);
     let (capacity, used) = capacity_and_use(s);
     let disabled = disabled(s);
-    let all_known = without_cost.is_empty();
-    let after = |outcome| used.filter(|_| all_known).map(|used| used + added(outcome));
+    let after = |outcome| {
+        used.filter(|_| gains.all_known())
+            .map(|used| used + gains.uses(outcome))
+    };
 
     // A number that is missing is left out here and named in the warning, so that
     // a plan says it once.
@@ -228,105 +265,25 @@ pub(crate) fn after_all(s: &Snapshot, missions: &[(&str, &Ref)]) -> (Standing, M
             fields.insert(field.into(), or_not_known(value));
         }
     };
+    let success = after(Outcome::Success);
     put("capacity", capacity);
     put("use_now", used);
-    put("use_after_success", after(0));
+    put("use_after_success", success);
+    let with_disabled = |used: Option<f64>| used.zip(disabled.cost).map(|(used, more)| used + more);
     if disabled.points > 0 {
-        let later = after(0).zip(disabled.cost).map(|(used, more)| used + more);
-        put("use_after_disabled_points_recover", later);
+        put("use_after_disabled_points_recover", with_disabled(success));
     }
-    if coup || disabled.points > 0 {
-        let most = after(2).zip(disabled.cost).map(|(used, more)| used + more);
-        put("use_at_most", most.filter(|_| most > after(0)));
+    if gains.has_coup || disabled.points > 0 {
+        let most = with_disabled(after(Outcome::AtMost));
+        put("use_at_most", most.filter(|_| most > success));
     }
-    let mut outcomes = vec![("", 0)];
-    if coup {
-        put("use_after_critical_success", after(1));
-        outcomes.push(("On critical success: ", 1));
-        outcomes.push((
-            "If your faction caused the most unrest where a Coup succeeds, up to: ",
-            2,
-        ));
+    if gains.has_coup {
+        let critical = after(Outcome::CriticalSuccess);
+        put("use_after_critical_success", critical);
     }
     if disabled.points > 0 {
         fields.insert("disabled_points".into(), json!(disabled.points));
     }
-    let gains_nothing = gains.is_empty() && all_known;
-
-    let mut missing = Vec::new();
-    if capacity.is_none() {
-        missing.push("the control point capacity".to_string());
-    }
-    if used.is_none() {
-        missing.push("the control point use".to_string());
-    }
-    if !all_known {
-        let places = without_cost.into_iter().collect::<Vec<_>>().join(", ");
-        missing.push(format!("what a control point uses in {places}"));
-    }
-    if !disabled.without_cost.is_empty() {
-        missing.push(format!(
-            "what your disabled control points use when they recover in {}",
-            disabled.without_cost.join(", ")
-        ));
-    }
-    let mut text = Vec::new();
-    if !missing.is_empty() {
-        text.push(format!(
-            "Some numbers are {NOT_KNOWN} for {}.",
-            missing.join("; ")
-        ));
-    }
-    const DOUBT: &str = "So it is not known whether this plan fits the capacity.";
-
-    let standing = if let Some((capacity, used)) = capacity.zip(used) {
-        let outcomes: Vec<(&str, f64)> = outcomes
-            .into_iter()
-            .map(|(when, outcome)| (when, used + added(outcome)))
-            .collect();
-        let exceeds = outcomes[0].1 > capacity;
-        if !all_known && !exceeds {
-            text.push(DOUBT.to_string());
-        }
-        let now = above_in(&outcomes, 0.0, capacity);
-        let later = disabled
-            .cost
-            .and_then(|cost| above_in(&outcomes, cost, capacity));
-        let may_exceed = now.is_some() || later.is_some() || disabled.cost.is_none();
-        if let Some(now) = now {
-            let but = if missing.is_empty() {
-                ""
-            } else {
-                "Even without that: "
-            };
-            text.push(format!("{but}{now}"));
-        } else if let Some(later) = later {
-            text.push(if all_known {
-                format!(
-                    "It fits now, but not when your disabled control points recover. Then: {later}"
-                )
-            } else {
-                format!("Even without that, when your disabled control points recover: {later}")
-            });
-        } else if all_known && disabled.cost.is_none() {
-            text.push(
-                "It fits now, but it may not when your disabled control points recover.".into(),
-            );
-        }
-        match (exceeds, all_known) {
-            (true, _) => Standing::Exceeds,
-            (false, false) => Standing::NotKnown,
-            (false, true) if may_exceed => Standing::MayExceed,
-            (false, true) => Standing::Fits,
-        }
-    } else {
-        text.push(if gains_nothing {
-            "No mission of this plan gains a control point by its success alone.".into()
-        } else {
-            DOUBT.to_string()
-        });
-        Standing::NotKnown
-    };
     for outcome in ["now", "after_success", "at_most"] {
         let used = fields
             .get(&format!("use_{outcome}"))
@@ -338,20 +295,126 @@ pub(crate) fn after_all(s: &Snapshot, missions: &[(&str, &Ref)]) -> (Standing, M
     if !fields.contains_key("total_influence_lost_a_month_at_most") {
         fields.remove("use_at_most");
     }
-    let extra = |(capacity, used): (f64, f64)| {
-        influence_a_month(used + added(0), capacity) - influence_a_month(used, capacity)
-    };
-    let extra = capacity.zip(used).filter(|_| all_known).map(extra);
-    if let Some(extra) = extra.filter(|extra| *extra > 0.0) {
-        fields.insert(EXTRA.into(), or_not_known(Some(extra)));
+    if let Some(((capacity, used), after)) = capacity.zip(used).zip(success) {
+        let extra = influence_a_month(after, capacity) - influence_a_month(used, capacity);
+        if extra > 0.0 {
+            fields.insert(EXTRA.into(), or_not_known(Some(extra)));
+        }
     }
+
+    let missing = missing_numbers(capacity, used, &gains, &disabled);
+    let mut text = Vec::new();
+    if !missing.is_empty() {
+        text.push(format!(
+            "Some numbers are {NOT_KNOWN} for {}.",
+            missing.join("; ")
+        ));
+    }
+    let standing = if let Some((capacity, used)) = capacity.zip(used) {
+        let (standing, more) = standing_with_reasons(capacity, used, &gains, &disabled);
+        text.extend(more);
+        standing
+    } else {
+        let gains_nothing = gains.nations.is_empty() && gains.all_known();
+        text.push(if gains_nothing {
+            "No mission of this plan gains a control point by its success alone.".into()
+        } else {
+            DOUBT.to_string()
+        });
+        Standing::NotKnown
+    };
     if !text.is_empty() {
         fields.insert("control_point_warning".into(), json!(text.join(" ")));
     }
     (standing, fields)
 }
 
-/// Without the sentence that only repeats the numbers. One that names missing numbers stays.
+const DOUBT: &str = "So it is not known whether this plan fits the capacity.";
+
+fn missing_numbers(
+    capacity: Option<f64>,
+    used: Option<f64>,
+    gains: &Gains,
+    disabled: &Disabled,
+) -> Vec<String> {
+    let mut missing = Vec::new();
+    if capacity.is_none() {
+        missing.push("the control point capacity".to_string());
+    }
+    if used.is_none() {
+        missing.push("the control point use".to_string());
+    }
+    if !gains.all_known() {
+        let places: Vec<&str> = gains.without_cost.iter().copied().collect();
+        missing.push(format!(
+            "what a control point uses in {}",
+            places.join(", ")
+        ));
+    }
+    if !disabled.without_cost.is_empty() {
+        missing.push(format!(
+            "what your disabled control points use when they recover in {}",
+            disabled.without_cost.join(", ")
+        ));
+    }
+    missing
+}
+
+/// How the plan stands to a capacity that is known, and what to say about it.
+fn standing_with_reasons(
+    capacity: f64,
+    used: f64,
+    gains: &Gains,
+    disabled: &Disabled,
+) -> (Standing, Vec<String>) {
+    let all_known = gains.all_known();
+    let mut outcomes = vec![("", used + gains.uses(Outcome::Success))];
+    if gains.has_coup {
+        outcomes.push((
+            "On critical success: ",
+            used + gains.uses(Outcome::CriticalSuccess),
+        ));
+        outcomes.push((
+            "If your faction caused the most unrest where a Coup succeeds, up to: ",
+            used + gains.uses(Outcome::AtMost),
+        ));
+    }
+    let exceeds = outcomes[0].1 > capacity;
+    let mut text = Vec::new();
+    if !all_known && !exceeds {
+        text.push(DOUBT.to_string());
+    }
+    let now = above_in(&outcomes, 0.0, capacity);
+    let later = disabled
+        .cost
+        .and_then(|cost| above_in(&outcomes, cost, capacity));
+    let may_exceed = now.is_some() || later.is_some() || disabled.cost.is_none();
+    if let Some(now) = now {
+        let but = if all_known && disabled.without_cost.is_empty() {
+            ""
+        } else {
+            "Even without that: "
+        };
+        text.push(format!("{but}{now}"));
+    } else if let Some(later) = later {
+        text.push(if all_known {
+            format!("It fits now, but not when your disabled control points recover. Then: {later}")
+        } else {
+            format!("Even without that, when your disabled control points recover: {later}")
+        });
+    } else if all_known && disabled.cost.is_none() {
+        text.push("It fits now, but it may not when your disabled control points recover.".into());
+    }
+    let standing = match (exceeds, all_known) {
+        (true, _) => Standing::Exceeds,
+        (false, false) => Standing::NotKnown,
+        (false, true) if may_exceed => Standing::MayExceed,
+        (false, true) => Standing::Fits,
+    };
+    (standing, text)
+}
+
+/// Without the warning, if it only repeats the numbers. One about missing numbers stays.
 pub(crate) fn in_numbers(mut fields: Map<String, Value>) -> Map<String, Value> {
     let warning = fields.get("control_point_warning").and_then(Value::as_str);
     if warning.is_some_and(|text| !text.contains(NOT_KNOWN)) {
@@ -400,8 +463,8 @@ fn above(used: f64, capacity: f64) -> String {
     )
 }
 
-/// Whether a Purge names a point that is the player's already, so that it can gain none. One
-/// that has succeeded still stands in the snapshot for a while.
+/// Whether a Purge is against a point that is the player's already, so that it cannot gain one.
+/// A Purge that has succeeded stays in the snapshot for a while.
 pub(crate) fn already_mine(s: &Snapshot, mission: &str, target: &Ref) -> bool {
     let kind = |name: &str| fold(name).replace(' ', "");
     let named = target.name.rsplit_once(" (");
@@ -417,7 +480,7 @@ pub(crate) fn already_mine(s: &Snapshot, mission: &str, target: &Ref) -> bool {
     mission == "Purge" && of_kind.peek().is_some() && of_kind.all(|p| is_mine(s, p))
 }
 
-/// The nation a mission's target is in. A Purge names a control point, as
+/// The nation a mission's target is in. The target of a Purge is a control point, such as
 /// "Vietnam (Security Apparatus)", with an id that no snapshot record has.
 fn nation_of<'a>(s: &'a Snapshot, mission: &str, target: &Ref) -> Option<&'a Nation> {
     if mission != "Purge" {
@@ -437,16 +500,16 @@ fn capacity_and_use(s: &Snapshot) -> (Option<f64>, Option<f64>) {
     )
 }
 
-/// The player's control points that use no capacity for now.
+/// The player's control points that are disabled, and use capacity again when they recover.
 struct Disabled<'a> {
     points: usize,
-    /// What they use once they recover, if known for all of them.
+    /// What they use after they recover, if known for all of them.
     cost: Option<f64>,
     /// The nations where it is not known.
     without_cost: Vec<&'a str>,
 }
 
-/// What the player's disabled points use once they recover. `None`: not known.
+/// What the player's disabled points use after they recover. `None`: not known.
 pub(crate) fn use_of_disabled(s: &Snapshot) -> Option<f64> {
     disabled(s).cost
 }

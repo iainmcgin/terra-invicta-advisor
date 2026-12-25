@@ -1,7 +1,8 @@
 //! What each faction wants, from the game's files.
 //!
 //! A faction has three sets of these numbers. `TIFactionState.CompleteObjective` changes from one
-//! to the next with the story, which the player cannot see of another faction. So all are used.
+//! to the next with the story. The player cannot see that of another faction, so all three are
+//! used.
 
 use std::path::Path;
 
@@ -17,9 +18,9 @@ const IDEOLOGIES: &str = "TIFactionIdeologyTemplate.json";
 
 #[derive(Debug)]
 pub(super) struct Wants {
-    /// Without repeats, in the order of the file: a faction begins with the first.
+    /// The different sets, in the order of the file: a faction begins with the first.
     pub sets: Vec<Appetite>,
-    /// Of the ideology.
+    /// The place of the ideology, for [`Wants::distance`].
     place: [f64; 3],
 }
 
@@ -44,7 +45,7 @@ impl Files {
         })
     }
 
-    /// By the English name that the game shows.
+    /// Returns the wants of a faction, by the English name that the game shows.
     pub fn of(&self, faction: &str) -> Result<Wants, String> {
         let not_there = || format!("What {faction} wants is not in the game's {FACTIONS}.");
         let named = |f: &&Record| fold(text(f, "friendlyName")) == fold(faction);
